@@ -94,9 +94,16 @@ Firmware updates: `python tools/cdc_ota.py` streams the current build into
 the inactive OTA slot over this console (SHA-256 verified) and reboots —
 no bootloader/UART access needed after the first flash.
 
-The device also serves an HTTP settings API on the WiFi hotspot
-(`ESPNetLink_<id>` → `http://192.168.80.1/api/settings`) and over USB
-Ethernet (`http://192.168.7.1/...`) — see `components/HTTP_API.md`.
+The device also serves an HTTP settings API over USB Ethernet
+(`http://192.168.7.1/...`) and, once WiFi is enabled, on the hotspot
+(`ESPNetLink_<id>`, `http://192.168.80.1/api/settings`); see
+`components/HTTP_API.md`.
+
+**WiFi is off by default** (since 2026-10-18), as is AGNSS. Turn the
+hotspot on with `config set WIFI_MODE ap` (or `apsta`, `sta`) and reboot,
+or through the web UI at `http://192.168.7.1`; `wifi_modem -k` prints the
+per-device AP password, which is generated on the first boot whatever the
+WiFi mode. AGNSS assistance is `agnss -e` (reboot to apply).
 
 ### 2.2 System
 

@@ -41,7 +41,10 @@ hardware/toolchain facts the standard refers to generically.
 - USB Ethernet (CDC-NCM default; RNDIS/ECM options): device = `192.168.7.1/24`,
   per-netif DHCP server, DNS proxy on
   the device address, NAT to the LTE (PPPoS) upstream
-- WiFi AP (wifi_manager defaults): SSID `ESPNetLink_<MAC-tail>`, `192.168.80.1/24`
+- WiFi: **off by default** (wifi_manager `mode` = `off` since 2026-10-18; the
+  USB link is the onboarding path). When enabled, the AP is SSID
+  `ESPNetLink_<MAC-tail>`, `192.168.80.1/24`, with the per-device password
+  provisioned on the first boot (`wifi_modem -k` prints it)
 - HTTP API on `:80` (http_server_manager): `/api/settings*` (api_http),
   `/api/wifi/*` (wifi_manager)
 

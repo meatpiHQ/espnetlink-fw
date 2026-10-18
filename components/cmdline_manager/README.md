@@ -43,7 +43,7 @@ byte-alike — outputs + `OK`/`ERROR` trailers on the `esp> ` console):
 | `wifi_modem [-k] [-u auto\|ncm\|console] [-a 0\|1] [-d 0\|1]` | wifi_modem (`wifi_modem_cli.c`, registered on its settings apply, `cli` gate; `-k` prints the per-device AP password, console surfaces only: with `usb_mode=console` the USB CDC console is the owner's way back in; `-d 0` cuts the USB data lines until the next boot) |
 | `echo 0\|1` | usb_cli_console (`usb_cli_console_cli.c` — device-side echo is this transport's own knob) |
 | `ota <size> [sha256]` | usb_cli_console (`usb_cli_ota.c` — firmware update over this console) |
-| `config list/get/set/reset` | **main/main_cli.c** — legacy-parity view over the settings_manager descriptors |
+| `config list/get/set/reset` | **main/main_cli.c**: legacy-parity view over the settings_manager descriptors, plus the v6 key `WIFI_MODE` (off/sta/ap/apsta, 2026-10-18: WiFi ships off, and `usb_mode=console` has no web UI to turn it on) |
 | `ver`, `debug 0\|1`, `system -v/-i/-s`, `reboot`, `sleep 1..4`, `wake` | **main/main_cli_system.c** — composites spanning gps/imu/lte/usb/log |
 | `ping`, `speedtest` | **main/main_cli_net.c**: composites over the LTE uplink |
 | `factory selftest/button/usbmux/led/mark/coredump/gpio/bootloader` | **main/main_cli_factory.c**: the production tester's device side (`tools/production/prodtest.py` drives it over the CDC console; every answer is one JSON line); `coredump` prints the stored panic summary, `gpio` dumps a pin, `bootloader` reboots into ROM download mode |

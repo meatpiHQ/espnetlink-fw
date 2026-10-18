@@ -22,7 +22,9 @@ static const settings_field_t FIELDS[] =
     SETTINGS_BOOL("enabled",       true),  /* legacy GPS_ENABLED  */
     SETTINGS_BOOL("passthru",      false), /* legacy GPS_PASSTHRU */
     SETTINGS_BOOL("uart0_out",     false), /* legacy GPS_UART0_OUT */
-    SETTINGS_BOOL("agnss_enabled", true),  /* legacy AGNSS_ENABLED */
+    /* off by default since 2026-10-18 (was on): assistance is opt-in
+       (`agnss -e`, the web UI); the legacy AGNSS_ENABLED key maps here */
+    SETTINGS_BOOL("agnss_enabled", false),
     SETTINGS_INT ("agnss_cache_s", 10, 86400, 120), /* AGNSS_CACHE_S */
     SETTINGS_BOOL("cli",           true),
     /* EPOC orbit-prediction constellations (Quectel AGNSS app note §2.5:
@@ -82,7 +84,7 @@ static esp_err_t on_apply(const cJSON *settings)
     s_cfg.enabled       = get_bool(settings, "enabled", true);
     s_cfg.passthru      = get_bool(settings, "passthru", false);
     s_cfg.uart0_out     = get_bool(settings, "uart0_out", false);
-    s_cfg.agnss_enabled = get_bool(settings, "agnss_enabled", true);
+    s_cfg.agnss_enabled = get_bool(settings, "agnss_enabled", false);
     s_cfg.agnss_cache_s = cJSON_IsNumber(cache) ? (int)cache->valuedouble
                                                 : 120;
     s_cfg.cli           = get_bool(settings, "cli", true);

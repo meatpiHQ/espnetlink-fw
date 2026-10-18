@@ -606,13 +606,21 @@ void app_main(void)
         ESP_LOGE(TAG, "wifi_modem_provision failed: %s (continuing degraded)",
                  esp_err_to_name(prov_err));
     }
-    else if (provision_reboot)
+    else if (provision_reboot && wifi_manager_mode_has_ap())
     {
         ESP_LOGW(TAG, "per-device AP password provisioned - rebooting once "
                       "to apply");
         vTaskDelay(pdMS_TO_TICKS(250));
         restart_tracker_restart(RESTART_TRACKER_PLANNED_REASON_CONFIG_APPLY,
                                 RESTART_TRACKER_SOURCE_UNKNOWN, 0);
+    }
+    else if (provision_reboot)
+    {
+        /* WiFi is off by default (2026-10-18): the generated password is
+         * stored and applies on the boot that first enables the AP, so no
+         * reboot for a radio that stays off. */
+        ESP_LOGI(TAG, "per-device AP password provisioned (WiFi off: applies "
+                      "when the AP is enabled)");
     }
 
     /* The boot-time USB route: every mode boots with the data lines on the

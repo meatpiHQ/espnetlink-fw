@@ -25,9 +25,14 @@ static const char *TAG = "wifi_manager";
 /* clang-format off */
 static const settings_field_t WM_FIELDS[] =
 {
-    /* shipping default = AP (meatpi 2026-07-05): a fresh device is an
-       access point for onboarding; STA comes from user configuration */
-    SETTINGS_STR_ENUM("mode",             "off,sta,ap,apsta", "ap"),
+    /* ESPNetLink shipping default = off (meatpi 2026-10-18; was "ap" since
+       2026-07-05): a fresh dongle keeps its radio off, the USB link
+       (192.168.7.1, the CDC console) is the onboarding path, and the AP or
+       STA come from user configuration (web UI over USB, `config set
+       WIFI_MODE ap`, PUT /api/settings/wifi_manager). The per-device AP
+       password is still provisioned on the first boot (wifi_modem), so an
+       AP enabled later is never open with the stock key. */
+    SETTINGS_STR_ENUM("mode",             "off,sta,ap,apsta", "off"),
     SETTINGS_STR ("sta_ssid",           32, ""),
     SETTINGS_STR ("sta_password",       64, ""),
     /* v3: per-network trust — untrusted networks refuse ALL inbound

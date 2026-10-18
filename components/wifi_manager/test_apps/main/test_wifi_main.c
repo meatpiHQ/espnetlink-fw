@@ -12,8 +12,10 @@
 
 #include "esp_err.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "freertos/task.h"
 #include "nvs_flash.h"
 
 #include "dev_status_manager.h"
@@ -53,6 +55,24 @@ void app_main(void)
     printf("SETTINGS mode=%s ap_channel=%d\n",
            cJSON_IsString(mode) ? mode->valuestring : "?",
            cJSON_IsNumber(ch) ? ch->valueint : -1);
+
+    /* ESPNetLink ships WiFi OFF (wifi_manager_settings.c, 2026-10-18), so a
+       virgin settings partition boots with the radio dark. This suite is
+       about the AP path: on that first boot persist mode=ap the way a user
+       would (the whole object back through the manager) and reboot once;
+       the second boot runs the assertions below against the persisted
+       mode. */
+    if (cJSON_IsString(mode) && strcmp(mode->valuestring, "off") == 0)
+    {
+        cJSON_ReplaceItemInObjectCaseSensitive(cfg, "mode",
+                                               cJSON_CreateString("ap"));
+        err = settings_manager_set("wifi_manager", cfg, NULL, 0, NULL);
+        printf("FIRST-BOOT persisted=%d\n", err == ESP_OK);
+        cJSON_Delete(cfg);
+        vTaskDelay(pdMS_TO_TICKS(500)); /* let the marker leave the UART */
+        esp_restart();
+    }
+
     cJSON_Delete(cfg);
 
     err = wifi_manager_start();

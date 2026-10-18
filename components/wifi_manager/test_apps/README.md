@@ -31,7 +31,10 @@ flash — persisted settings change the first two values on re-runs, by design):
 
 ```
 INIT ok=1
-SETTINGS mode=apsta ap_channel=6
+SETTINGS mode=off ap_channel=6      (ESPNetLink ships WiFi off, 2026-10-18)
+FIRST-BOOT persisted=1              (the app persists mode=ap and reboots once)
+INIT ok=1
+SETTINGS mode=ap ap_channel=6
 START ok=1
 AP started=1
 STATUS enabled=1 sta=0 clients=0

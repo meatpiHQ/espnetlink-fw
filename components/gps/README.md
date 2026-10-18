@@ -49,7 +49,7 @@ Descriptor `"gps"`, version 1 (`gps_settings.c`):
 | `enabled` | bool | `true` | legacy GPS_ENABLED (reserved; not actuated yet) |
 | `passthru` | bool | `false` | NMEA passthrough console at boot |
 | `uart0_out` | bool | `false` | copy the NMEA stream onto UART0 |
-| `agnss_enabled` | bool | `true` | start AGNSS assistance |
+| `agnss_enabled` | bool | `false` | start AGNSS assistance (opt-in since 2026-10-18, was `true`; `agnss -e` turns it on for the next boot) |
 | `agnss_cache_s` | int 10–86400 | `120` | position cache interval (seconds) |
 | `cli` | bool | `true` | register `gps`/`agnss` console commands (§6b) |
 

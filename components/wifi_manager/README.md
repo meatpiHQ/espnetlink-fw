@@ -70,7 +70,7 @@ by the future button/input manager).
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `mode` | enum `off/sta/ap/apsta` | `apsta` | |
+| `mode` | enum `off/sta/ap/apsta` | `off` | ESPNetLink: radio off out of the box (2026-10-18; was `ap` from 2026-07-05, WiCAN ships `apsta`). The USB link is the onboarding path; `config set WIFI_MODE ap` or the web UI over USB turns the AP on (reboot-to-apply) |
 | `sta_ssid` / `sta_password` | string ≤32 / ≤64 | `""` | empty ssid = no STA network |
 | `fallback1..5_ssid` / `_password` | string | `""` | priority order; flat keys (schema subset has no arrays) |
 | `hostname` | string ≤32 | `""` | |

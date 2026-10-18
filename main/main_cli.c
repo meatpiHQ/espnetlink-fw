@@ -31,10 +31,15 @@ static const cfg_key_t KEYS[] =
     { "APN_PASS",      "lte_upstream_pppos", "apn_password",  CFG_KEY_STR,  "",           0, false },
     { "APN_PIN",       "lte_upstream_pppos", "apn_pin",       CFG_KEY_STR,  "",           0, false },
     { "DEVICE_NAME",   "system",             "device_name",   CFG_KEY_STR,  "ESPNetLink", 0, false },
+    /* v6 addition (2026-10-18, no legacy key): WiFi is off by default and
+       usb_mode=console has no web UI, so the console needs a way to turn
+       the radio on. off | sta | ap | apsta, enforced by the wifi_manager
+       schema through settings_manager_set. */
+    { "WIFI_MODE",     "wifi_manager",       "mode",          CFG_KEY_STR,  "off",        0, false },
     { "LTE_ENABLED",   "lte_upstream_pppos", "enabled",       CFG_KEY_BOOL, NULL,         0, true  },
     { "GPS_ENABLED",   "gps",                "enabled",       CFG_KEY_BOOL, NULL,         0, true  },
     { "NCM_SHARE",     "lte_upstream_pppos", "ncm_share",     CFG_KEY_BOOL, NULL,         0, false },
-    { "AGNSS_ENABLED", "gps",                "agnss_enabled", CFG_KEY_BOOL, NULL,         0, true  },
+    { "AGNSS_ENABLED", "gps",                "agnss_enabled", CFG_KEY_BOOL, NULL,         0, false },
     { "GPS_PASSTHRU",  "gps",                "passthru",      CFG_KEY_BOOL, NULL,         0, false },
     { "GPS_UART0_OUT", "gps",                "uart0_out",     CFG_KEY_BOOL, NULL,         0, false },
     { "AGNSS_CACHE_S", "gps",                "agnss_cache_s", CFG_KEY_INT,  NULL,       120, false },

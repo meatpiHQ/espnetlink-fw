@@ -13,11 +13,16 @@ import pytest
 def test_wifi_manager(dut):
     dut.expect_exact("INIT ok=1")
 
-    # Boot pass applied schema defaults (first boot). ESPNetLink's shipping
-    # default is AP-only (wifi_manager_settings.c, meatpi 2026-07-05) — not
-    # WiCAN's apsta. NOTE: needs a virgin settings partition; the suite
-    # itself persists ap_channel=11 at the end (SET-OK), so a rerun without
-    # erasing the settings partition sees 11 here.
+    # Boot pass applied schema defaults (first boot). ESPNetLink ships WiFi
+    # OFF (wifi_manager_settings.c, meatpi 2026-10-18; was AP-only from
+    # 2026-07-05, WiCAN ships apsta), so the app persists mode=ap the way a
+    # user would and reboots once; the AP assertions run on the second boot.
+    # NOTE: needs a virgin settings partition; the suite itself persists
+    # mode=ap here and ap_channel=11 at the end (SET-OK), so a rerun without
+    # erasing the settings partition skips the first-boot lines and sees 11.
+    dut.expect_exact("SETTINGS mode=off ap_channel=6")
+    dut.expect_exact("FIRST-BOOT persisted=1")
+    dut.expect_exact("INIT ok=1")
     dut.expect_exact("SETTINGS mode=ap ap_channel=6")
 
     dut.expect_exact("START ok=1")

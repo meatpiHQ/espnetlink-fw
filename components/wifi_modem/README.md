@@ -129,6 +129,14 @@ production reads it for the label, and how an owner who forgot it gets it
 back. The web UI can set a new one (`PUT /api/settings/wifi_manager` with a
 non-empty `ap_password`), over USB in `auto` / `ncm`.
 
+**WiFi is off by default since 2026-10-18** (`wifi_manager.mode` = `off`).
+Provisioning still runs on the first boot, so the password is ready the
+moment the AP is enabled (`config set WIFI_MODE ap`, the web UI over USB,
+or the WiCAN host's PUT), but main skips the first-boot reboot while the
+mode has no AP: the stored password applies on the boot that enables it.
+In `usb_mode=console` with WiFi off the CDC console is the only way in,
+which is exactly what that mode is for.
+
 ## HTTP API (route map: `components/HTTP_API.md`)
 
 `GET /api/wifi_modem`: one read-only health document for the WiCAN poller

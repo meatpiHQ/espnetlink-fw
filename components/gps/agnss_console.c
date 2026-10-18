@@ -49,7 +49,7 @@ static int cmd_agnss(int argc, char **argv)
 
     if (strcmp(sub, "-s") == 0 || strcmp(sub, "status") == 0)
     {
-        bool enabled = true;
+        bool enabled = false; /* the schema default (opt-in, 2026-10-18) */
         (void)gps_settings_pending_bool("agnss_enabled", &enabled);
         printf("AGNSS: %s\n", enabled ? "enabled" : "disabled");
 

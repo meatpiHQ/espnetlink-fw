@@ -54,7 +54,7 @@ void test_defaults_applied_and_cli_registered(void)
     TEST_ASSERT_TRUE(cfg->enabled);
     TEST_ASSERT_FALSE(cfg->passthru);
     TEST_ASSERT_FALSE(cfg->uart0_out);
-    TEST_ASSERT_TRUE(cfg->agnss_enabled);
+    TEST_ASSERT_FALSE(cfg->agnss_enabled); /* opt-in since 2026-10-18 */
     TEST_ASSERT_EQUAL(120, cfg->agnss_cache_s);
     TEST_ASSERT_TRUE(cfg->cli);
     TEST_ASSERT_EQUAL(3, cfg->epoc_constellation); /* gps_galileo default */
