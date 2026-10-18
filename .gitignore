@@ -72,3 +72,4 @@ tools/https_test_server/test_certs/
 # keep them local, don't publish; cite title + section in code comments)
 **/quectel_*.pdf
 components/notes/
+internal/
