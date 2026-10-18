@@ -64,7 +64,7 @@ exist as far as the product is concerned.
 | `/api/wifi_modem/usb_data` | POST | wifi_modem: `{"enabled":bool}` runtime USB data cut/restore at the mux (applied 500 ms after the answer); 409 when `usb_mode=ncm`. Nothing persists (2026-10-12): the next boot has the lines on again, so the host cuts after every one of its pairing passes |
 | `/api/vpn`, `/api/vpn/keygen` | GET / POST | vpn_manager |
 | `/api/imu` | GET | imu_manager |
-| `/api/led` | GET, PUT, DELETE | led_manager (led_manager/README.md) — GET = the arbiter’s current indication (priority/mode/rgb); PUT/DELETE drive the ALERT slot (the user slot, same as `led -c`). Idle/boot color via `/api/settings/led_manager` |
+| `/api/led` | GET, PUT, DELETE | led_manager (led_manager/README.md): GET = the arbiter's current indication (priority/mode/rgb; mode is `off\|solid\|blink_slow\|blink_fast\|breathe` since 2026-10-18); PUT/DELETE drive the ALERT slot (the user slot, same as `led -c`). The STATUS slot is main's status-LED policy (color = uplink, pattern = GNSS fix; root README "Status LED", gate `system.status_led`). Idle/boot color via `/api/settings/led_manager` |
 | `/` + UI assets | GET | web_ui (gzip asset table) |
 
 Registered settings components (each answers under `/api/settings/<name>`):

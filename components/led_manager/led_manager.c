@@ -59,7 +59,7 @@ esp_err_t led_manager_init(void)
     }
 
     lm_arbiter_reset(&s_arb);
-    /* ESPNetLink does not compose an event_manager — the events glue
+    /* ESPNetLink does not compose an event_manager: the events glue
      * (led_manager_events.c) is excluded from the build. WiCAN calls
      * lm_events_register() here to declare led.indicate/led.clear. */
     return lm_settings_register();

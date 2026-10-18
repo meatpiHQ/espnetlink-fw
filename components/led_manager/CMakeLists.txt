@@ -8,13 +8,13 @@ idf_component_register(
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "."
     # Service: owns the AW2023 RGB LED (shared bus via i2c_bus) and the
-    # priority arbitration over it — highest occupied indication wins.
+    # priority arbitration over it, highest occupied indication wins.
     # cmdline_manager only by the _cli.c (`led` command); http_server_manager
-    # + esp_http_server only by the _http.c (/api/led — main wires it in HTTP
+    # + esp_http_server only by the _http.c (/api/led: main wires it in HTTP
     # compositions).
     # event_manager dropped in the espnetlink port: led_manager_events.c
     # is kept on disk but excluded from SRCS (its call site in
-    # led_manager.c is a no-op — same pattern as imu_manager/vpn_manager).
+    # led_manager.c is a no-op, same pattern as imu_manager/vpn_manager).
     PRIV_REQUIRES i2c_bus settings_manager log_manager cmdline_manager
                   http_server_manager esp_http_server
 )

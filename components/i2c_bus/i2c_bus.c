@@ -16,12 +16,15 @@ esp_err_t i2c_bus_init(void)
 {
     static const log_descriptor_t LOG_DESC = { "i2c_bus", ESP_LOG_INFO };
 
-    log_manager_register(&LOG_DESC);
-
+    /* init-once: main's pre-settings LED park may bring the bus up before
+       the normal init step, which must then not register the log
+       descriptor a second time (the level table is a bounded registry) */
     if (s_bus != NULL)
     {
         return ESP_OK;
     }
+
+    log_manager_register(&LOG_DESC);
 
     i2c_master_bus_config_t cfg =
     {

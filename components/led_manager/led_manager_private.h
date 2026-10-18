@@ -61,7 +61,7 @@ esp_err_t lm_aw2023_device_id(uint8_t *id);
  *  clear-on-read by hardware. */
 esp_err_t lm_aw2023_read_reg(uint8_t reg, uint8_t *val);
 
-/* event_manager glue (led_manager_events.c) — ESPNetLink does not
+/* event_manager glue (led_manager_events.c): ESPNetLink does not
  * compose an event_manager: the file is excluded from the build and the
  * call site in led_manager.c is a no-op. WiCAN declaration, for
  * reference:

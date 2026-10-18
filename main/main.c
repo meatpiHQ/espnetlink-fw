@@ -266,6 +266,30 @@ static bool start_component(const char *name, esp_err_t (*start_fn)(void))
     return err == ESP_OK;
 }
 
+/** The firmware parks (BOOT held, or the USB mux DIP routes the connector
+ *  away from the ESP): say so on the one LED visible outside the enclosure.
+ *  Pre-settings path (led_manager_boot_color); solid magenta is used by no
+ *  runtime state (main_status_led.h). Boards without the AW2023 (discrete
+ *  LEDs only) are skipped quietly: the probe fails, nothing logs at E. */
+#define STATUS_LED_AW2023_ADDR 0x45
+
+static void park_led(void)
+{
+    if (i2c_bus_init() != ESP_OK ||
+        i2c_bus_probe(STATUS_LED_AW2023_ADDR) != ESP_OK)
+    {
+        ESP_LOGI(TAG, "no RGB LED driver on the bus: parking without it");
+        return;
+    }
+
+    esp_err_t err = led_manager_boot_color(255, 0, 255);
+
+    if (err != ESP_OK)
+    {
+        ESP_LOGW(TAG, "park LED: %s", esp_err_to_name(err));
+    }
+}
+
 void app_main(void)
 {
     /* BEFORE any component init: every cJSON allocation firmware-wide goes
@@ -346,6 +370,7 @@ void app_main(void)
     if(gpio_get_level(BUTTON_GPIO) == 0)
     {
         ESP_LOGI(TAG, "BOOT button held at startup: entering flash mode");
+        park_led();
         while (1)
         {
             vTaskDelay(pdMS_TO_TICKS(1000));
@@ -380,6 +405,7 @@ void app_main(void)
         }
 
         ESP_LOGI(TAG, "Entering infinite loop");
+        park_led();
         while (1)
         {
             vTaskDelay(pdMS_TO_TICKS(1000));
@@ -389,6 +415,8 @@ void app_main(void)
     if(gpio_get_level(USB_SEL_1) == 0)
     {
         ESP_LOGI(TAG, "USB_SEL_1 is LOW: entering flash mode");
+        park_led(); /* magenta until the DIP flips back; led_manager_start
+                       then takes the chip over (init is attach-once) */
         while (gpio_get_level(USB_SEL_1) == 0)
         {
             vTaskDelay(pdMS_TO_TICKS(1000));
@@ -444,6 +472,9 @@ void app_main(void)
     init_step("main_register_settings", main_register_settings);
     /* composite CLI commands owned by main (§6b): `config` */
     init_step("main_cli_register", main_cli_register);
+    /* the OTA session's CRITICAL LED glue: registered before
+     * ota_manager_start (the status policy task itself starts last) */
+    init_step("main_status_led_init", main_status_led_init);
     init_step("wifi_manager_register_http", wifi_manager_register_http);
     init_step("ha_webhooks_register_http", ha_webhooks_register_http);
     init_step("lte_register_http", lte_upstream_pppos_register_http);
@@ -649,6 +680,11 @@ void app_main(void)
     (void)xTaskCreateStaticPinnedToCore(lte_upstream_task, "lte_pppos", 6144,
                                         NULL, 5, s_lte_stack, &s_lte_tcb, 1);
 #endif
+
+    /* Last: the status-LED policy reads every source above (LTE stage, GPS
+     * fix, WiFi STA, VPN) and drives the STATUS slot; until its first pass
+     * the LED shows led_manager's idle indication (= "booting"). */
+    start_component("main_status_led", main_status_led_start);
     #endif
     // Optionally, you can still use interface 0 independently as before
     //init cdc manager for other interfaces

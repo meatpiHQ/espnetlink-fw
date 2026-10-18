@@ -1,7 +1,8 @@
 /**
  * @file main_settings.c
  * @brief The "system" settings descriptor (device-wide keys that have no
- *        component home; today just device_name — the legacy DEVICE_NAME).
+ *        component home): device_name (the legacy DEVICE_NAME) and
+ *        status_led (the status-LED policy gate, main_status_led.c).
  */
 #include <string.h>
 
@@ -13,13 +14,24 @@
 static const settings_field_t FIELDS[] =
 {
     SETTINGS_STR("device_name", 32, "ESPNetLink"), /* legacy DEVICE_NAME */
+    /* 2026-10-18: drive the RGB LED from the device state (color = uplink,
+       pattern = GNSS fix; main_status_led.c). false = the LED stays at
+       led_manager's idle indication. Non-breaking addition (§5): the
+       schema default fills it on existing devices, no version bump. */
+    SETTINGS_BOOL("status_led", true),
 };
 
 static char s_device_name[33] = "ESPNetLink";
+static bool s_status_led = true;
 
 const char *main_system_device_name(void)
 {
     return s_device_name;
+}
+
+bool main_system_status_led_enabled(void)
+{
+    return s_status_led;
 }
 
 static esp_err_t on_apply(const cJSON *settings)
@@ -31,6 +43,9 @@ static esp_err_t on_apply(const cJSON *settings)
     {
         strlcpy(s_device_name, name->valuestring, sizeof(s_device_name));
     }
+
+    s_status_led = !cJSON_IsFalse(
+        cJSON_GetObjectItemCaseSensitive(settings, "status_led"));
 
     return ESP_OK;
 }

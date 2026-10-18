@@ -250,7 +250,8 @@ static void add_imu(cJSON *root)
 
 static void add_led(cJSON *root)
 {
-    static const char *MODE[] = { "off", "solid", "blink_slow", "blink_fast" };
+    static const char *MODE[] = { "off", "solid", "blink_slow", "blink_fast",
+                                  "breathe" };
     cJSON *o = cJSON_AddObjectToObject(root, "led");
     led_manager_prio_t prio;
     led_manager_state_t st;

@@ -1,6 +1,8 @@
 idf_component_register(
-    SRCS "main_cli_factory.c" "main.c"
+    SRCS "main.c"
          "main_settings.c"
+         "main_status_led.c"
+         "main_status_led_policy.c"
          "main_cli.c"
          "main_cli_system.c"
          "main_cli_net.c"

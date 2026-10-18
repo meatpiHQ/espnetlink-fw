@@ -32,6 +32,7 @@
 
 #include "gps.h"
 #include "imu_manager.h"
+#include "led_manager.h"
 #include "lte_upstream_pppos.h"
 #include "usb_cli_console.h"
 
@@ -263,6 +264,13 @@ static void sleep_power_off_peripherals(void)
 
     // Turn off the red LED (active-low: HIGH = OFF)
     gpio_set_level(LED_RED_PIN, 1);
+
+    /* The RGB status LED dark too (WiCAN main_sleep.c parity): the AW2023
+     * keeps a pattern running on its own, so a sleeping device would
+     * otherwise go on "breathing green". stop() keeps the arbiter's table,
+     * and the status policy's later sets only book-keep until the reboot
+     * that `wake` or the wake source triggers. */
+    (void)led_manager_stop();
 
     /* Hold the GPS module in reset while its rail is off. GPIO2 is the
      * LC76G RESET_N (it was misnamed LED_GPIO); the drive survives the

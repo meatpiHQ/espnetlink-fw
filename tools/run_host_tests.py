@@ -31,7 +31,10 @@ LOG_DIR = "build/host_tests"  # container-side, under the repo mount
 
 def suites_from_workflow():
     text = WORKFLOW.read_text(encoding="utf-8")
-    suites = re.findall(r"^\s*-\s+(components/\S+/host_test)\s*$", text, re.M)
+    # components/<comp>/host_test, plus main/host_test (the composition
+    # root's pure policies, e.g. the status LED table)
+    suites = re.findall(r"^\s*-\s+((?:components/\S+|main)/host_test)\s*$",
+                        text, re.M)
     if not suites:
         sys.exit(f"no suites found in {WORKFLOW}")
     return suites

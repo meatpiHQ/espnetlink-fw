@@ -20,6 +20,7 @@
    - 2.6 [AGNSS](#26-agnss)
    - 2.7 [Power / Sleep](#27-power--sleep)
    - 2.8 [Production test](#28-production-test)
+3. [Status LED](#3-status-led)
 
 > **Developers:** building from source, the dev-loop flash paths (CDC
 > OTA / HTTP OTA / UART recovery), monitoring, and on-target tests are
@@ -201,3 +202,46 @@ factory bootloader                      Reboot into ROM download mode (USB 303A:
                                         for an esptool erase or re-flash with the
                                         DIP switch left in the run position
 ```
+
+---
+
+## 3. Status LED
+
+The RGB LED is the only light visible outside the enclosure, so the
+firmware encodes the device state on it. **The color is the uplink, the
+pattern is the GNSS fix.** The mapping is `main/main_status_led.c` (the
+table itself is the host-tested `main_status_led_policy.c`).
+
+| LED | Meaning |
+|---|---|
+| cyan, solid | booting, or nothing to report (LTE disabled and no WiFi station connected). This is the idle indication: color and mode come from the `led_manager` settings (`idle_r/g/b`, `idle_mode`) |
+| yellow | uplink connecting: the modem is starting, registering or dialing |
+| green | uplink up: PPP has an IP (with LTE disabled: the WiFi station has one) |
+| blue | uplink up and the VPN peer handshake is verified |
+| red, slow blink | link lost: PPP dropped or the network detached; the LTE supervisor is retrying by itself |
+| red, solid | SIM problem that needs you: no SIM, a PIN is required but not configured, or the configured PIN was refused |
+| red, fast blink | firmware update in progress, do not power off |
+| magenta, solid | parked at boot: BOOT held, or the USB mux DIP routes the connector away from the ESP (flash / modem passthrough position) |
+| off | sleeping (`sleep 1..4`) |
+
+**Breathing** (a slow fade in and out, about one breath every 4 s) means
+the GNSS has a fix; **solid** means it has none. This applies to yellow,
+green and blue. The red states keep their own pattern, so a red light
+always means "the uplink needs attention" whatever the GNSS does.
+
+Examples: `green breathing` = online with a position fix (the normal
+state in a car); `green solid` = online, no fix yet; `yellow breathing` =
+fix acquired, still registering on the network; `red slow blink` = the
+link dropped and the device is reconnecting.
+
+Notes:
+
+- `led -c <r> <g> <b>` (or `PUT /api/led`) overrides the status indication
+  until `led -x`; `led` alone prints what the LED shows and at which
+  priority. The boot log carries one line per transition:
+  `status LED: green breathe (lte connected, sta down, vpn down, gps fix)`.
+- The policy can be switched off with the `status_led` setting of the
+  `system` descriptor (`PUT /api/settings/system`, reboot to apply); the
+  LED then stays at the idle indication.
+- The red LED on GPIO41 (inside the enclosure) still follows the PPP link
+  as before.

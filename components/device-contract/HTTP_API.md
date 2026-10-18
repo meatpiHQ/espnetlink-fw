@@ -211,14 +211,24 @@ Motion events are an in-firmware surface (`imu_manager_subscribe`, see
 
 | Route | Method | Behavior |
 |---|---|---|
-| `/api/led` | GET | what the LED shows right now (the arbiter's winner): `{"priority":"idle\|status\|alert\|critical","mode":"off\|solid\|blink_slow\|blink_fast","r":0,"g":0,"b":60}`; `{"priority":null}` when the LED is unavailable |
-| `/api/led` | PUT | `{"r":0-255,"g":..,"b":..[,"mode":"solid\|off\|blink_slow\|blink_fast"]}` — sets the **ALERT** indication (the user slot, same as the `led -c` CLI). 400 on bad values |
+| `/api/led` | GET | what the LED shows right now (the arbiter's winner): `{"priority":"idle\|status\|alert\|critical","mode":"off\|solid\|blink_slow\|blink_fast\|breathe","r":0,"g":0,"b":60}`; `{"priority":null}` when the LED is unavailable |
+| `/api/led` | PUT | `{"r":0-255,"g":..,"b":..[,"mode":"solid\|off\|blink_slow\|blink_fast\|breathe"]}`: sets the **ALERT** indication (the user slot, same as the `led -c` CLI). 400 on bad values |
 | `/api/led` | DELETE | releases the ALERT indication; the arbiter falls back (STATUS/IDLE) |
 
-REST clients drive ONLY the ALERT priority — firmware-internal
+REST clients drive ONLY the ALERT priority: firmware-internal
 indications (STATUS activity, OTA's CRITICAL do-not-power-off) are never
 writable from outside, so the priority ladder stays honest. Idle
 color/mode config strictly via `/api/settings/led_manager`.
+
+`breathe` (2026-10-18, with the meatpi-components resync): the AW2023's
+own ramp, about one breath every 4.3 s. On ESPNetLink the STATUS slot is
+main's status-LED policy (`main/main_status_led.c`): color = the uplink
+(yellow connecting, green up, blue up + VPN, red faults), pattern = the
+GNSS fix (solid none, breathe fix); the table is in the root README
+("Status LED"). A GET therefore normally answers `"priority":"status"`
+with one of those; `"idle"` means booting or nothing to report. The
+policy is gated by the `status_led` bool of `/api/settings/system`
+(default true, reboot-to-apply).
 
 ## 6e3. Data-path stats — `api_http` glue over bridge/socket/ws managers (2026-07-05)
 

@@ -38,9 +38,17 @@ typedef struct
 
 const cfg_key_t *main_cfg_keys(size_t *count);
 
-/* "system" settings descriptor (device_name). */
+/* "system" settings descriptor (device_name, status_led). */
 esp_err_t main_register_settings(void);
 const char *main_system_device_name(void);
+bool main_system_status_led_enabled(void);
+
+/* Status-LED glue (main_status_led.c; policy contract in
+ * main_status_led.h). init = the OTA CRITICAL glue, before
+ * ota_manager_start(); start = the STATUS poll task, last in app_main,
+ * once every source it reads has started. */
+esp_err_t main_status_led_init(void);
+esp_err_t main_status_led_start(void);
 
 /* Composite console commands owned by main (§6b). main_cli_register()
  * registers everything (config + system + net); call after
