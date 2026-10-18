@@ -118,6 +118,11 @@ system -v                  Print firmware version string
 system -i                  Print chip model, CPU cores, free heap, MAC address
 system -s <unix_timestamp> Set system time (UTC); also triggers AGNSS time injection
 reboot                     Cleanly stop LTE/PPP stack then reboot
+factoryreset               Wipe ALL settings to factory defaults and reboot: run it once
+                           for the warning, then `factoryreset --confirm` within 60 s.
+                           Settings partition only (files on /data and NVS stay); the
+                           AP password is generated anew on that boot. `config reset`
+                           only restores the legacy keys listed by `config list`.
 ```
 
 ### 2.3 Network

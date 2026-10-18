@@ -2,8 +2,9 @@
  * @file main_cli_system.c
  * @brief Composite system console commands owned by the composition root
  *        (§6b): `ver`, `debug`, `system`, `reboot`, `sleep`, `wake`. Moved
- *        verbatim from usb_cli_console/usb_cli_commands.c — outputs are
- *        byte-identical.
+ *        verbatim from usb_cli_console/usb_cli_commands.c (outputs are
+ *        byte-identical), plus `factoryreset` (2026-10-19, the WiCAN
+ *        main_cli.c two-step confirm flow over settings_manager).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +30,7 @@
 
 #include "cmdline_manager.h"
 #include "restart_tracker.h"
+#include "settings_manager.h"
 
 #include "gps.h"
 #include "imu_manager.h"
@@ -172,6 +174,94 @@ static int cmd_reboot(int argc, char **argv)
     vTaskDelay(pdMS_TO_TICKS(1000));  // allow message to flush before reboot
     restart_tracker_restart(RESTART_TRACKER_PLANNED_REASON_USER_REQUEST,
                             RESTART_TRACKER_SOURCE_CONSOLE, 0);
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// factoryreset: the WiCAN main_cli.c two-step confirm flow (60 s window)
+// over settings_manager_factory_reset(). Scope is the settings partition
+// only; /data and NVS stay. The web UI's POST /api/settings/factory_reset
+// is the HTTP twin (confirm token there, second invocation here).
+// ---------------------------------------------------------------------------
+
+#define FACTORY_RESET_TIMEOUT_MS 60000 /* confirm window, WiCAN parity */
+
+static bool s_freset_pending;
+static int64_t s_freset_deadline_ms;
+
+static int64_t uptime_ms_now(void)
+{
+    return (int64_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+static int cmd_factoryreset(int argc, char **argv)
+{
+    bool confirm = (argc >= 2 && (strcmp(argv[1], "-c") == 0 ||
+                                  strcmp(argv[1], "--confirm") == 0));
+
+    if (confirm)
+    {
+        if (!s_freset_pending)
+        {
+            printf("Error: No factory reset operation pending.\n");
+            printf("Please run 'factoryreset' first to initiate the process.\n");
+            return 1;
+        }
+
+        if (uptime_ms_now() > s_freset_deadline_ms)
+        {
+            s_freset_pending = false;
+            printf("Error: Factory reset confirmation timeout expired.\n");
+            printf("Please run 'factoryreset' again to restart the process.\n");
+            return 1;
+        }
+
+        printf("Starting factory reset...\n");
+        printf("Deleting settings files...\n");
+
+        esp_err_t err = settings_manager_factory_reset();
+
+        s_freset_pending = false;
+
+        if (err != ESP_OK)
+        {
+            printf("Error: factory reset failed (%s)\n", esp_err_to_name(err));
+            return 1;
+        }
+
+        printf("Factory reset completed successfully.\n");
+        printf("System will reboot in 3 seconds...\n");
+        /* like `reboot`: leave CMUX so the modem answers AT on the next boot */
+        (void)lte_upstream_pppos_stop();
+        vTaskDelay(pdMS_TO_TICKS(3000)); /* message delivery (WiCAN parity) */
+        restart_tracker_restart(RESTART_TRACKER_PLANNED_REASON_FACTORY_RESET,
+                                RESTART_TRACKER_SOURCE_CONSOLE, 0);
+        return 0;
+    }
+
+    if (s_freset_pending && uptime_ms_now() <= s_freset_deadline_ms)
+    {
+        printf("Factory reset already pending. You have %ld seconds to confirm.\n",
+               (long)((s_freset_deadline_ms - uptime_ms_now()) / 1000));
+        printf("Run 'factoryreset --confirm' to proceed or wait for timeout.\n");
+        return 0;
+    }
+
+    s_freset_pending = true;
+    s_freset_deadline_ms = uptime_ms_now() + FACTORY_RESET_TIMEOUT_MS;
+
+    printf("=== FACTORY RESET WARNING ===\n");
+    printf("This will permanently delete ALL settings (WiFi, LTE APN, GPS, VPN, "
+           "USB, LED, ...)\n");
+    printf("and reboot to factory defaults (WiFi off, USB Ethernet + console).\n");
+    printf("The AP password is generated anew on that boot (wifi_modem -k shows it).\n");
+    printf("Files on /data (certificates, factory record) and NVS are NOT deleted.\n");
+    printf("\n");
+    printf("This action CANNOT be undone!\n");
+    printf("\n");
+    printf("To proceed, run: factoryreset --confirm\n");
+    printf("You have 60 seconds to confirm.\n");
+    printf("============================\n");
     return 0;
 }
 
@@ -515,6 +605,11 @@ esp_err_t main_cli_register_system(void)
           .help    = "Reboot the device",
           .hint    = NULL,
           .func    = &cmd_reboot },
+        { .command = "factoryreset",
+          .help    = "Wipe ALL settings to factory defaults and reboot "
+                     "(two-step: run again with --confirm within 60 s)",
+          .hint    = "[-c|--confirm]",
+          .func    = &cmd_factoryreset },
         { .command = "sleep",
           .help    = "Enter low-power mode. 1=USB active, 2=deep sleep (timer/reset), "
                      "3=deep sleep (GPIO wake)",

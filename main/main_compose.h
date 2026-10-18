@@ -54,7 +54,8 @@ esp_err_t main_status_led_start(void);
  * registers everything (config + system + net); call after
  * cmdline_manager_init(). */
 esp_err_t main_cli_register(void);
-esp_err_t main_cli_register_system(void); /* ver/debug/system/reboot/sleep/wake */
+esp_err_t main_cli_register_system(void); /* ver/debug/system/reboot/
+                                             factoryreset/sleep/wake  */
 esp_err_t main_cli_register_net(void);    /* ping/speedtest                    */
 esp_err_t main_cli_register_factory(void); /* factory: the production test    */
 

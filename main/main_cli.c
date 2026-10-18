@@ -370,6 +370,11 @@ static int cmd_config(int argc, char **argv)
         if (ret == ESP_OK)
         {
             printf("Defaults restored and saved.\n");
+            /* reboot-to-apply (standard §4.2): the running radio, modem and
+               GPS keep their boot-time values until then (2026-10-19: a
+               `config reset` on the bench left the AP up, as it should,
+               but the message did not say why) */
+            printf("Reboot to apply (settings are read at boot).\n");
         }
         else
         {
