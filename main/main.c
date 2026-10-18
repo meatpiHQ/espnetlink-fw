@@ -142,7 +142,15 @@ static void lte_upstream_task(void *arg)
 
     ESP_LOGI(TAG, "Starting LTE upstream PPPoS...");
     esp_err_t err = lte_upstream_pppos_start(&cfg);
-    if (err != ESP_OK)
+    if (err == ESP_ERR_INVALID_STATE)
+    {
+        /* a stop request (reboot, factoryreset, sleep) landed while the
+         * start was in progress: deliberate, so a W per standard §10
+         * (bench 2026-10-19: `factoryreset --confirm` during the modem
+         * bring-up logged an E for a reboot the user had asked for) */
+        ESP_LOGW(TAG, "lte_upstream_pppos_start aborted by a stop request");
+    }
+    else if (err != ESP_OK)
     {
         ESP_LOGE(TAG, "lte_upstream_pppos_start failed: %s", esp_err_to_name(err));
     }

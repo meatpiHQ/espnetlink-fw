@@ -3,8 +3,9 @@
  * @brief Composite system console commands owned by the composition root
  *        (§6b): `ver`, `debug`, `system`, `reboot`, `sleep`, `wake`. Moved
  *        verbatim from usb_cli_console/usb_cli_commands.c (outputs are
- *        byte-identical), plus `factoryreset` (2026-10-19, the WiCAN
- *        main_cli.c two-step confirm flow over settings_manager).
+ *        byte-identical), plus `factoryreset` + `yes` (2026-10-19: the
+ *        WiCAN main_cli.c two-step flow over settings_manager, with the
+ *        typed word `yes` as the confirmation).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -178,10 +179,13 @@ static int cmd_reboot(int argc, char **argv)
 }
 
 // ---------------------------------------------------------------------------
-// factoryreset: the WiCAN main_cli.c two-step confirm flow (60 s window)
-// over settings_manager_factory_reset(). Scope is the settings partition
-// only; /data and NVS stay. The web UI's POST /api/settings/factory_reset
-// is the HTTP twin (confirm token there, second invocation here).
+// factoryreset: `factoryreset` prints the warning and arms a 60 s window;
+// the user then types `yes` (its own command, 2026-10-19: a handler cannot
+// read a follow-up line, every line goes through the dispatcher) and the
+// settings partition is wiped (settings_manager_factory_reset(); /data and
+// NVS stay) followed by a FACTORY_RESET reboot. `factoryreset --confirm`
+// stays as the scripted alias (WiCAN main_cli.c parity). The web UI's
+// POST /api/settings/factory_reset is the HTTP twin.
 // ---------------------------------------------------------------------------
 
 #define FACTORY_RESET_TIMEOUT_MS 60000 /* confirm window, WiCAN parity */
@@ -194,6 +198,47 @@ static int64_t uptime_ms_now(void)
     return (int64_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
 }
 
+/** The armed-and-confirmed path, shared by `yes` and `factoryreset --confirm`. */
+static int factory_reset_confirmed(void)
+{
+    if (!s_freset_pending)
+    {
+        printf("Nothing to confirm.\n");
+        printf("Run 'factoryreset' first; it asks you to type 'yes'.\n");
+        return 1;
+    }
+
+    if (uptime_ms_now() > s_freset_deadline_ms)
+    {
+        s_freset_pending = false;
+        printf("Error: Factory reset confirmation timeout expired.\n");
+        printf("Please run 'factoryreset' again to restart the process.\n");
+        return 1;
+    }
+
+    printf("Starting factory reset...\n");
+    printf("Deleting settings files...\n");
+
+    esp_err_t err = settings_manager_factory_reset();
+
+    s_freset_pending = false;
+
+    if (err != ESP_OK)
+    {
+        printf("Error: factory reset failed (%s)\n", esp_err_to_name(err));
+        return 1;
+    }
+
+    printf("Factory reset completed successfully.\n");
+    printf("System will reboot in 3 seconds...\n");
+    /* like `reboot`: leave CMUX so the modem answers AT on the next boot */
+    (void)lte_upstream_pppos_stop();
+    vTaskDelay(pdMS_TO_TICKS(3000)); /* message delivery (WiCAN parity) */
+    restart_tracker_restart(RESTART_TRACKER_PLANNED_REASON_FACTORY_RESET,
+                            RESTART_TRACKER_SOURCE_CONSOLE, 0);
+    return 0;
+}
+
 static int cmd_factoryreset(int argc, char **argv)
 {
     bool confirm = (argc >= 2 && (strcmp(argv[1], "-c") == 0 ||
@@ -201,49 +246,14 @@ static int cmd_factoryreset(int argc, char **argv)
 
     if (confirm)
     {
-        if (!s_freset_pending)
-        {
-            printf("Error: No factory reset operation pending.\n");
-            printf("Please run 'factoryreset' first to initiate the process.\n");
-            return 1;
-        }
-
-        if (uptime_ms_now() > s_freset_deadline_ms)
-        {
-            s_freset_pending = false;
-            printf("Error: Factory reset confirmation timeout expired.\n");
-            printf("Please run 'factoryreset' again to restart the process.\n");
-            return 1;
-        }
-
-        printf("Starting factory reset...\n");
-        printf("Deleting settings files...\n");
-
-        esp_err_t err = settings_manager_factory_reset();
-
-        s_freset_pending = false;
-
-        if (err != ESP_OK)
-        {
-            printf("Error: factory reset failed (%s)\n", esp_err_to_name(err));
-            return 1;
-        }
-
-        printf("Factory reset completed successfully.\n");
-        printf("System will reboot in 3 seconds...\n");
-        /* like `reboot`: leave CMUX so the modem answers AT on the next boot */
-        (void)lte_upstream_pppos_stop();
-        vTaskDelay(pdMS_TO_TICKS(3000)); /* message delivery (WiCAN parity) */
-        restart_tracker_restart(RESTART_TRACKER_PLANNED_REASON_FACTORY_RESET,
-                                RESTART_TRACKER_SOURCE_CONSOLE, 0);
-        return 0;
+        return factory_reset_confirmed();
     }
 
     if (s_freset_pending && uptime_ms_now() <= s_freset_deadline_ms)
     {
         printf("Factory reset already pending. You have %ld seconds to confirm.\n",
                (long)((s_freset_deadline_ms - uptime_ms_now()) / 1000));
-        printf("Run 'factoryreset --confirm' to proceed or wait for timeout.\n");
+        printf("Type 'yes' to proceed or wait for the timeout.\n");
         return 0;
     }
 
@@ -259,10 +269,21 @@ static int cmd_factoryreset(int argc, char **argv)
     printf("\n");
     printf("This action CANNOT be undone!\n");
     printf("\n");
-    printf("To proceed, run: factoryreset --confirm\n");
-    printf("You have 60 seconds to confirm.\n");
+    printf("Type 'yes' to proceed. You have 60 seconds.\n");
+    printf("(scripts: factoryreset --confirm)\n");
     printf("============================\n");
     return 0;
+}
+
+/* `yes`: the answer to the factoryreset warning. Harmless at any other
+   time ("Nothing to confirm"). The console matches command names exactly,
+   so it is the lowercase word; the 60 s window is checked in the shared
+   path. */
+static int cmd_yes(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    return factory_reset_confirmed();
 }
 
 // ---------------------------------------------------------------------------
@@ -606,10 +627,14 @@ esp_err_t main_cli_register_system(void)
           .hint    = NULL,
           .func    = &cmd_reboot },
         { .command = "factoryreset",
-          .help    = "Wipe ALL settings to factory defaults and reboot "
-                     "(two-step: run again with --confirm within 60 s)",
+          .help    = "Wipe ALL settings to factory defaults and reboot: prints a "
+                     "warning, then type 'yes' within 60 s (scripts: --confirm)",
           .hint    = "[-c|--confirm]",
           .func    = &cmd_factoryreset },
+        { .command = "yes",
+          .help    = "Confirm a pending factoryreset (asked for by its warning)",
+          .hint    = NULL,
+          .func    = &cmd_yes },
         { .command = "sleep",
           .help    = "Enter low-power mode. 1=USB active, 2=deep sleep (timer/reset), "
                      "3=deep sleep (GPIO wake)",
