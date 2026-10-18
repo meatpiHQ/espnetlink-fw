@@ -39,7 +39,7 @@ Download the latest release files from the [Releases](../../releases) page. You 
 | `bootloader.bin` | `0x0` |
 | `partition-table.bin` | `0x8000` |
 | `ota_data_initial.bin` | `0x29000` |
-| `espnetlink-fw_vXXX.bin` | `0x30000` |
+| `espnetlink-fw.bin` (the constant name since 2026-10-19; `espnetlink-fw_vXXX.bin` before) | `0x30000` |
 
 ### 1.2 Flashing with esptool-js (Web Browser)
 
@@ -53,7 +53,7 @@ Download the latest release files from the [Releases](../../releases) page. You 
    | `0x0` | `bootloader.bin` |
    | `0x8000` | `partition-table.bin` |
    | `0x29000` | `ota_data_initial.bin` |
-   | `0x30000` | `espnetlink-fw_vXXX.bin` |
+   | `0x30000` | `espnetlink-fw.bin` |
 
 5. Click **Program** and wait for flashing to complete.
 6. Reset the device when prompted.
@@ -68,7 +68,7 @@ python esptool.py -p <PORT> -b 460800 \
   0x0      bootloader/bootloader.bin \
   0x8000   partition_table/partition-table.bin \
   0x29000  ota_data_initial.bin \
-  0x30000  espnetlink-fw_vXXX.bin
+  0x30000  espnetlink-fw.bin
 ```
 
 Replace `<PORT>` with your serial port (e.g., `COM10` on Windows, `/dev/ttyUSB0` on Linux).

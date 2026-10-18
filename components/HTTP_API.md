@@ -38,15 +38,15 @@ exist as far as the product is concerned.
 | `/api/settings/factory_reset` | POST | api_http (requires `{"confirm":"factory-reset"}`) |
 | `/api/status` | GET | api_http (dev_status_manager/HTTP_API.md) — bits, uptime, version, partition, boot counters, memory, temp — the HA "V6 detection" route |
 | `/api/status/tasks` | GET | api_http — task monitor (JSON) |
-| `/api/info` | GET | api_http: device identity (device_type/model/hw/fw/device_id/mac/api_level). `api_level` 7 (2026-09-08) = the WiFi-modem surface: `/api/wifi_modem*`, the runtime `usb_dev_ethernet.class`; the WiCAN's `espnetlink_link` expects >= 7 and shows the level in its status (a July test build reporting 6 with none of those routes passed as an "ESPNetLink" for a whole field trip). 8 (2026-10-07) = `sim` and `stage` on `/api/lte` and in the health's `lte` (additive; a 7 reads as `sim` unknown on the WiCAN). 9 (2026-10-12) = wifi_modem v2: `boot_cut` left the health document, `usb_ethernet` joined it, `usb_mode` is `auto` \| `ncm` \| `console` (nothing about a cut persists; the data lines are on at every boot) |
+| `/api/info` | GET | api_http: device identity (device_type/model/hw/fw/device_id/mac/api_level). `api_level` 7 (2026-09-08) = the WiFi-modem surface: `/api/wifi_modem*`, the runtime `usb_dev_ethernet.class`; the WiCAN's `espnetlink_link` expects >= 7 and shows the level in its status (a July test build reporting 6 with none of those routes passed as an "ESPNetLink" for a whole field trip). 8 (2026-10-07) = `sim` and `stage` on `/api/lte` and in the health's `lte` (additive; a 7 reads as `sim` unknown on the WiCAN). 9 (2026-10-12) = wifi_modem v2: `boot_cut` left the health document, `usb_ethernet` joined it, `usb_mode` is `auto` \| `ncm` \| `console` (nothing about a cut persists; the data lines are on at every boot). 10 (2026-10-19) = `fw_build` (the git describe), `partition` and `ota {capable:true, layout_md5}` on `/api/info`, `fw_version` is the `version.txt` semver (`1.23.0-alfa.1`); the WiCAN PRO's update relay reads these (its fw_update README) |
 | `/api/restart` | POST | api_http (restart_tracker/HTTP_API.md) |
 | `/api/restart/history` | GET | api_http — retained boot forensics |
 | `/api/logs/ring` | GET, DELETE | api_http (log_manager/HTTP_API.md) — text/plain crash ring |
 | `/api/logs/status` | GET | api_http |
 | `/api/logs/level` | PUT | api_http |
 | `/api/logs/sink` | PUT | api_http |
-| `/api/ota/upload` | POST | api_http (ota_manager/HTTP_API.md) — multipart or raw body |
-| `/api/ota/status` | GET | api_http |
+| `/api/ota/upload[?sha256=<64 hex>&source=wican]` | POST | api_http (ota_manager/HTTP_API.md): multipart or raw body. 2026-10-19 (api 10): the first 288 bytes are checked before a byte reaches the flash (400 `not a ESPNetLink image: <name>` for a WiCAN image), `?sha256=` arms the digest the image must have (400 `sha256 mismatch`, nothing activated), `?source=wican` records the WiCAN relay as the restart's source; the raw loop ends a stalled upload after six receive waits (400 `upload stalled`: an unplug no longer holds the one httpd worker until the next boot) and breathes every 32 KB (the USB core under RNDIS traffic) |
+| `/api/ota/status` | GET | api_http: `state`, `received`, `total`, `error`, `partition`, and since api 10 the image's `project_name` and `version` once its head is in |
 | `/upload/ota.bin` | POST | api_http — legacy HA-integration OTA alias |
 | `/api/webhook` | GET, POST, DELETE | ha_webhooks (ha_webhooks/HTTP_API.md) — HA registration + telemetry poster config |
 | `/api/fs/list`, `/api/fs/info` | GET | api_http (filesystem/HTTP_API.md) — file manager, /data namespace |

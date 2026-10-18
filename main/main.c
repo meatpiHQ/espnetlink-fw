@@ -454,6 +454,14 @@ void app_main(void)
     init_step("wifi_manager_init", wifi_manager_init);
     init_step("cmdline_manager_init", cmdline_manager_init);
     init_step("ota_manager_init", ota_manager_init);
+    /* 2026-10-19: an image whose project name is not ours (a WiCAN's, say)
+       is refused at its first 288 bytes; the prefix also matches the old
+       versioned names (espnetlink-fw_v122-...) */
+    {
+        static const char *const IMAGE_PREFIXES[] = { "espnetlink-fw" };
+
+        (void)ota_manager_set_product("ESPNetLink", IMAGE_PREFIXES, 1);
+    }
     init_step("api_http_init", api_http_init);
     init_step("http_client_manager_init", http_client_manager_init);
     init_step("ha_webhooks_init", ha_webhooks_init);

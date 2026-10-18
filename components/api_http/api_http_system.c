@@ -16,6 +16,7 @@
 #include "http_server_manager.h"
 #include "restart_tracker.h"
 
+#include "api_http_layout.h"
 #include "api_http_private.h"
 
 static const char *TAG = "api_http";
@@ -24,8 +25,12 @@ static const char *TAG = "api_http";
  * Bump when the /api surface changes incompatibly. 8 (2026-10-07): the
  * SIM state and the bring-up stage on /api/lte and in the health.
  * 9 (2026-10-12): wifi_modem v2: `boot_cut` left the health document,
- * `usb_ethernet` joined it, `usb_mode` is auto | ncm | console. */
-#define API_INFO_API_LEVEL 9
+ * `usb_ethernet` joined it, `usb_mode` is auto | ncm | console.
+ * 10 (2026-10-19): `fw_build`, `partition` and `ota {capable, layout_md5}`
+ * on /api/info; /api/ota/upload takes ?sha256= and ?source= and refuses
+ * foreign images; `fw_version` is the version.txt semver, the git
+ * describe moved to `fw_build`. */
+#define API_INFO_API_LEVEL 10
 
 /* ---- GET /api/status ----------------------------------------------------------- */
 
@@ -125,6 +130,17 @@ static esp_err_t info_handler(httpd_req_t *req)
     cJSON_AddStringToObject(resp, "hw_version", CONFIG_WICAN_HW_VERSION);
     cJSON_AddStringToObject(resp, "fw_version",
                             dev_status_manager_app_version());
+    /* 2026-10-19 (api 10): the build beside the version, the slot, and the
+       update capability the WiCAN relay keys on */
+    cJSON_AddStringToObject(resp, "fw_build", GIT_SHA);
+    cJSON_AddStringToObject(resp, "partition",
+                            dev_status_manager_partition_label());
+
+    cJSON *ota = cJSON_AddObjectToObject(resp, "ota");
+    char md5[33];
+
+    cJSON_AddBoolToObject(ota, "capable", true);
+    cJSON_AddStringToObject(ota, "layout_md5", api_layout_md5(md5) ? md5 : "");
     cJSON_AddStringToObject(resp, "device_id",
                             dev_status_manager_device_id());
 

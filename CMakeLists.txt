@@ -16,8 +16,12 @@ string(REPLACE "." "" GIT_SHA "${GIT_SHA}")
 
 add_definitions(-DGIT_SHA="${GIT_SHA1}")
 
-# Form the project binary name
-set(PRJ_BIN "espnetlink-fw_${GIT_SHA}")
+# The project name is constant since 2026-10-19 (the image is
+# build/espnetlink-fw.bin whatever the commit, the name the release lists
+# key on); the version comes from version.txt (IDF reads it while
+# CONFIG_APP_PROJECT_VER_FROM_CONFIG is off) and the git describe stays the
+# GIT_SHA define (/api/info.fw_build). internal/TASK_fw_update.md 6.6.
+set(PRJ_BIN "espnetlink-fw")
 
 # CherryUSB (managed component) does not enable any device classes by default on ESP-IDF.
 # Enable Device + RNDIS so `usbd_rndis.c` is compiled and available.
