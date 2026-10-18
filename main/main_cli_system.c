@@ -516,7 +516,8 @@ esp_err_t main_cli_register_system(void)
           .hint    = NULL,
           .func    = &cmd_reboot },
         { .command = "sleep",
-          .help    = "Enter low-power mode. 1=USB active, 2=deep sleep (timer/reset), 3=deep sleep (GPIO wake)",
+          .help    = "Enter low-power mode. 1=USB active, 2=deep sleep (timer/reset), "
+                     "3=deep sleep (GPIO wake)",
           .hint    = "<1|2|3> [seconds]",
           .func    = &cmd_sleep },
         { .command = "wake",

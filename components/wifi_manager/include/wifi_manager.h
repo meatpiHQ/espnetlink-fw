@@ -13,6 +13,11 @@
  * the settings transport, then reboot. The runtime surface below is status,
  * scanning, and event callbacks only.
  *
+ * ESPNetLink schema default (2026-10-18): `mode` = "off". A fresh dongle
+ * keeps its radio down until a mode is set (`config set WIFI_MODE`, the web
+ * UI over USB, PUT /api/settings/wifi_manager). Default change only, no
+ * schema version bump (§5); WiCAN ships "apsta".
+ *
  * Lifecycle (composition in main):
  *   wifi_manager_init()      — allocate state, register the settings
  *                              descriptor. Before settings_manager_start().

@@ -105,6 +105,12 @@ or through the web UI at `http://192.168.7.1`; `wifi_modem -k` prints the
 per-device AP password, which is generated on the first boot whatever the
 WiFi mode. AGNSS assistance is `agnss -e` (reboot to apply).
 
+**USB Ethernet class:** the dongle presents RNDIS by default (what the
+WiCAN pairs with). A PC that has no RNDIS driver (Windows 11 24H2 dropped
+it; macOS and Linux bind CDC-NCM in-box) cannot reach the web UI to change
+it, so the console can: `config set USB_CLASS ncm` (or `rndis`), then
+`reboot`.
+
 ### 2.2 System
 
 ```

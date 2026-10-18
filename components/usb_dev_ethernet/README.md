@@ -65,7 +65,7 @@ combination and registers the selected class's interfaces.
 
 | Key | Type / default | Notes |
 |---|---|---|
-| `class` | `ncm` \| `rndis`, default per Kconfig `USBNET_CLASS` (`rndis` since 2026-10-12, `ncm` before) | which USB Ethernet class the device presents; reboot-to-apply (descriptor tables are built at start). RNDIS is the default because the WiCAN pairs in `usb_rndis` mode by default and a matching dongle default means no dongle restart at the first contact. CDC-ECM was dropped with the runtime selection (no Windows in-box driver). |
+| `class` | `ncm` \| `rndis`, default per Kconfig `USBNET_CLASS` (`rndis` since 2026-10-12, `ncm` before) | which USB Ethernet class the device presents; reboot-to-apply (descriptor tables are built at start). RNDIS is the default because the WiCAN pairs in `usb_rndis` mode by default and a matching dongle default means no dongle restart at the first contact. CDC-ECM was dropped with the runtime selection (no Windows in-box driver). Set it over HTTP (`PUT /api/settings/usb_dev_ethernet` + submit, the web UI, a WiCAN pairing pass) or on the console with `config set USB_CLASS ncm\|rndis` + `reboot` (2026-10-19: a PC without a driver for the presented class has only the console) |
 
 Sharing itself stays driven by `lte_upstream_pppos.ncm_share`; console
 enable and the DHCP router/DNS offer (`usb_dev_ethernet_set_router_offer()`,

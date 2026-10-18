@@ -212,7 +212,8 @@ static void iface_tx_task(void *arg)
     const char *cmd = "ATI\r";
     while (1) {
         ESP_LOGI(TAG, "Sending command on iface %u: %s", iface, cmd);
-        ESP_ERROR_CHECK_WITHOUT_ABORT(usb_cdc_mgr_tx(iface, (const uint8_t *)cmd, strlen(cmd), 1000));
+        ESP_ERROR_CHECK_WITHOUT_ABORT(usb_cdc_mgr_tx(iface, (const uint8_t *)cmd,
+                                                     strlen(cmd), 1000));
         vTaskDelay(pdMS_TO_TICKS(10000));
     }
 }

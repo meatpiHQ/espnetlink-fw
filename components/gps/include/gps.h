@@ -124,7 +124,8 @@ typedef struct
     bool enabled;       /* legacy GPS_ENABLED (reserved; not actuated yet) */
     bool passthru;      /* legacy GPS_PASSTHRU  — NMEA passthrough console */
     bool uart0_out;     /* legacy GPS_UART0_OUT — NMEA copy on UART0       */
-    bool agnss_enabled; /* legacy AGNSS_ENABLED                            */
+    bool agnss_enabled; /* legacy AGNSS_ENABLED; default OFF since 2026-10-18
+                           (schema default change, no version bump: §5)    */
     int  agnss_cache_s; /* legacy AGNSS_CACHE_S — position cache interval  */
     bool cli;           /* §6b gate for this component's console commands  */
     int  epoc_constellation; /* PAIR498 mask from "epoc_constellation":

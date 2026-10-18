@@ -18,6 +18,11 @@
  * Gated by the `status_led` bool of the "system" settings descriptor
  * (default true, reboot-to-apply): off, the LED stays at led_manager's
  * idle indication, the behaviour before 2026-10-18.
+ *
+ * Memory (§3 footprint, estimated): one task, 4096 B stack static in PSRAM
+ * `.bss` (EXT_RAM_BSS_ATTR) + its TCB in internal RAM (FreeRTOS object);
+ * ~24 B of internal `.bss` state; no heap, no flash writes. The task logs
+ * its stack high-water mark at DEBUG after each transition: measure there.
  */
 #include "main_status_led.h"
 

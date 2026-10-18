@@ -153,7 +153,8 @@ void agnss_console_register(void)
 
     const esp_console_cmd_t cmd = {
         .command = "agnss",
-        .help = "AGNSS: -s status, -v save, -e enable, -d disable, -i [sec] cache interval, -x inject now",
+        .help = "AGNSS: -s status, -v save, -e enable, -d disable, -i [sec] cache interval, "
+                "-x inject now",
         .hint = NULL,
         .func = &cmd_agnss,
     };
