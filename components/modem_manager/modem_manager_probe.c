@@ -225,6 +225,96 @@ bool try_at_quick(int baud, bool hwfc)
 }
 
 /**
+ * @brief One "AT" with a single bounded answer window (no retries).
+ * @return true on OK within window_ms
+ */
+static bool at_probe_once(uint32_t window_ms)
+{
+    char line[256];
+    const int64_t deadline = now_ms() + window_ms;
+
+    uart_flush_input(s_cfg.uart_port);
+    if (at_write("AT\r") != ESP_OK)
+    {
+        return false;
+    }
+
+    while (now_ms() < deadline)
+    {
+        int n = at_read_line(line, sizeof(line), (uint32_t)(deadline - now_ms()));
+
+        if (n < 0)
+        {
+            return false;
+        }
+        if (strcmp(line, "OK") == 0)
+        {
+            return true;
+        }
+        if (strcmp(line, "ERROR") == 0)
+        {
+            return false;
+        }
+    }
+
+    return false;
+}
+
+/** The whole scan budget: a BG95 answers AT a few seconds after STATUS
+ *  goes ON, so the four settings are cycled until one answers or this
+ *  runs out. */
+#define QUICK_SCAN_MS      15000
+/** One AT per setting: the modem answers within a few ms when it is up. */
+#define QUICK_SCAN_WINDOW_MS 400
+
+/**
+ * @brief Cycle the four UART settings with one bounded AT each, repeating
+ *        while the modem may still be booting.
+ *
+ * 2026-10-20, first production units: a factory-fresh BG95 answers at 115200
+ * without flow control and nothing else, and try_at() (5 tries x 2.5 s) cost
+ * 27 s on the two 3 Mbaud attempts before reaching it; with the AT&W timeout
+ * the first boot spent 38 s before the LTE engine could start. This finds a
+ * configured modem on its first AT and a fresh one on its second.
+ *
+ * @return true with the UART driver installed at the answering setting
+ */
+static bool quick_scan(void)
+{
+    static const struct
+    {
+        int  baud;
+        bool hwfc;
+    } combos[] = {
+        { BAUD_REQ, true  },   /* the operating state */
+        { 115200,   false },   /* factory default */
+        { BAUD_REQ, false },
+        { 115200,   true  },
+    };
+    const int64_t deadline = now_ms() + QUICK_SCAN_MS;
+    int pass = 0;
+
+    do
+    {
+        for (size_t i = 0; i < sizeof(combos) / sizeof(combos[0]); i++)
+        {
+            modem_uart_teardown();
+            modem_uart_setup(combos[i].baud, combos[i].hwfc);
+            if (at_probe_once(QUICK_SCAN_WINDOW_MS))
+            {
+                ESP_LOGI(TAG, "AT access at %d baud (hwfc=%s) established (quick scan, pass %d)",
+                         combos[i].baud, combos[i].hwfc ? "on" : "off", pass + 1);
+                return true;
+            }
+        }
+        pass++;
+    } while (now_ms() < deadline);
+
+    ESP_LOGW(TAG, "quick scan: no AT answer in %d ms (%d passes)", QUICK_SCAN_MS, pass);
+    return false;
+}
+
+/**
  * @brief Query modem with AT command and parse response with expected prefix
  * @param cmd AT command without CR terminator (e.g., "AT+IFC?")
  * @param prefix Expected response prefix (e.g., "+IFC")
@@ -434,6 +524,8 @@ void modem_log_version(void)
  * @brief Establish AT command access with automatic recovery and fallback
  *
  * Recovery strategy (in order):
+ * 0. Quick scan: one bounded AT per UART setting, cycled for up to 15 s
+ *    (a fresh or just powered modem is found here within seconds)
  * 1. Try 3 Mbaud with hardware flow control (expected operating state)
  * 2. Try 3 Mbaud without hardware flow control
  * 3. Try 115200 baud (factory default) with/without flow control
@@ -451,6 +543,11 @@ void modem_log_version(void)
  */
 esp_err_t ensure_at_access_with_recovery(void)
 {
+    if (quick_scan())
+    {
+        return ESP_OK;
+    }
+
     // Start with the normal operating state: 3,000,000 baud with HW flow control ON
     if (try_at(BAUD_REQ, true))
     {
@@ -592,15 +689,25 @@ esp_err_t configure_flow_and_baud(void)
 
     if (changed)
     {
-        ESP_LOGI(TAG, "Storing configuration (AT&W)");
-        // AT&W may take several seconds on some firmware. Log all response lines.
-        if (!at_exec_wait_ok_log_lines("AT&W\r", 10000))
+        // The first store command a factory-fresh BG95 sees after power-on
+        // is swallowed (two units, 2026-10-20: one ignored AT&W and took
+        // AT&W0, the other ignored AT&W0 and took AT&W; APP RDY arrived
+        // during the ignored one); the next is answered at once. Short
+        // windows and three attempts instead of two 10 s waits.
+        static const char *const STORE_CMDS[] = { "AT&W0\r", "AT&W0\r", "AT&W\r" };
+        bool stored = false;
+
+        for (size_t i = 0; i < sizeof(STORE_CMDS) / sizeof(STORE_CMDS[0]) && !stored; i++)
         {
-            ESP_LOGW(TAG, "AT&W failed or timed out; trying AT&W0");
-            if (!at_exec_wait_ok_log_lines("AT&W0\r", 10000))
-            {
-                ESP_LOGW(TAG, "AT&W0 also failed or timed out");
-            }
+            ESP_LOGI(TAG, "Storing configuration (%.*s, attempt %u)",
+                     (int)strlen(STORE_CMDS[i]) - 1, STORE_CMDS[i], (unsigned)(i + 1));
+            stored = at_exec_wait_ok_log_lines(STORE_CMDS[i], 3000);
+        }
+
+        if (!stored)
+        {
+            ESP_LOGW(TAG, "profile store not confirmed (AT&W0/AT&W): the baud "
+                          "and flow control apply until the modem's next power cycle");
         }
     }
 

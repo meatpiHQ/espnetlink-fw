@@ -2,6 +2,18 @@
 
 **Summary** — One-shot BG95 modem bring-up. Handles GPIO control (PWR_KEY pulse, STATUS sensing, optional DTR), power-cycle recovery, AT-mode verification with automatic baud detection (3 M / 115200, with and without flow control), configuration of the target 3,000,000 baud + RTS/CTS hardware flow control (persisted to modem NVM), and firmware-version logging. It then deletes its own UART driver so the next owner (`lte_upstream_pppos`, or the USB CDC bridge in host mode) can install it cleanly. Called once by `main` before any LTE start; pins are injected via the config struct (no `hw_config` dependency).
 
+**First boot of a factory-fresh BG95** (measured 2026-10-20 on the first
+production units): the modem answers only at 115200 without flow control.
+The old probe order spent 27 s in two slow 3 Mbaud attempts and 10 s in a
+bare `AT&W` before `AT&W0` worked: 38 s before the LTE engine could start.
+The bring-up now begins with a quick scan (one bounded AT per UART setting,
+cycled for up to 15 s while the modem finishes booting) and stores the
+profile with short windows and three attempts (`AT&W0`, `AT&W0`, `AT&W`:
+a fresh modem swallows the first store command it sees, whichever it is,
+and answers the next at once), so a fresh modem is ready about 10 s after
+power-on and a configured one on its first AT. Measured with the quick
+scan alone: modem ready at 16.8 s instead of 42.0 s.
+
 ## API
 
 - `modem_mgr_config_t` — UART port + TX/RX/RTS/CTS pins, PWR_KEY/STATUS/DTR control pins, STATUS polarity (`status_on_is_low`, true for BG95).
