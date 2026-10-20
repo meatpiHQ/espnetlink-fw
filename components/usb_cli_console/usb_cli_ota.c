@@ -31,6 +31,8 @@
  * gone; hash via the PSA crypto API instead. */
 #include "psa/crypto.h"
 
+#include "ota_manager.h"
+
 #include "usb_cli_console_internal.h"
 
 #define OTA_STREAM_BUF_SIZE  (16 * 1024)
@@ -165,6 +167,12 @@ static int usb_cli_cmd_ota(int argc, char **argv)
         }
     }
     (void)xStreamBufferReset(s_sb);
+
+    /* A running image the bootloader still waits to hear about is confirmed
+     * first (rollback option, 2026-10-20): esp_ota_begin refuses while it is
+     * PENDING_VERIFY, and the operator flashing the next build has verified
+     * this one (the same rule as ota_manager's begin). */
+    (void)ota_manager_confirm_running();
 
     esp_ota_handle_t handle = 0;
     esp_err_t err = esp_ota_begin(next, OTA_WITH_SEQUENTIAL_WRITES, &handle);

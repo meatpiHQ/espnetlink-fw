@@ -50,6 +50,17 @@ bool main_system_status_led_enabled(void);
 esp_err_t main_status_led_init(void);
 esp_err_t main_status_led_start(void);
 
+/* Application rollback (main_rollback.c): the verify milestone of an
+ * updated image. init = the pre-restart confirm hook, after
+ * restart_tracker_init() and ota_manager_init() and before the settings
+ * apply pass (its reboot-to-apply must confirm first); start = the
+ * milestone task, after ota_manager_start(); confirm = now, from any task
+ * (the deep sleep path); describe = one line for `system -i`. */
+esp_err_t main_rollback_init(void);
+esp_err_t main_rollback_start(void);
+esp_err_t main_rollback_confirm(const char *why);
+void main_rollback_describe(char *buf, size_t len);
+
 /* Composite console commands owned by main (§6b). main_cli_register()
  * registers everything (config + system + net); call after
  * cmdline_manager_init(). */

@@ -1,4 +1,4 @@
-> Copied from meatpi-components/components/ota_manager on 2026-10-19 with the code (components/notes/PORT_WICAN_FW_UPDATE_2026-10-19.md). On this dongle the product name is ESPNetLink with the image prefix espnetlink-fw, the pipe is unused (no fw_update here yet), and the rollback option is off. Where the text says WiCAN PRO, read ESPNetLink.
+> Copied from meatpi-components/components/ota_manager on 2026-10-19 with the code (components/notes/PORT_WICAN_FW_UPDATE_2026-10-19.md). On this dongle the product name is ESPNetLink with the image prefix espnetlink-fw, the pipe is unused (no fw_update here yet), and the rollback option is ON since 2026-10-20 with the verify milestone in main (`main/main_rollback.c`: LTE attached or 120 s of uptime, before every planned restart through restart_tracker's pre-restart hook, and before a deep sleep). Where the text says WiCAN PRO, read ESPNetLink.
 
 # ota_manager: the firmware update manager (core service)
 

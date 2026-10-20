@@ -130,6 +130,19 @@ esp_err_t restart_tracker_mark_planned_restart(restart_tracker_planned_reason_t 
                                                restart_tracker_source_t source,
                                                uint32_t flags);
 
+/**
+ * A hook that runs at the start of every planned restart, in the caller's
+ * context, before the intent is recorded (2026-10-20, the WiCAN's shape;
+ * one consumer: the composition root confirms a pending image to the
+ * bootloader, the application-rollback option). Must return within a
+ * second or two; a flash write inside it goes through an internal-stack
+ * helper (the caller may be on a PSRAM stack). NULL removes it.
+ */
+typedef void (*restart_tracker_pre_restart_fn)(
+    restart_tracker_planned_reason_t reason, restart_tracker_source_t source,
+    uint32_t flags);
+esp_err_t restart_tracker_set_pre_restart_hook(restart_tracker_pre_restart_fn fn);
+
 /** The one sanctioned reboot: mark planned, then esp_restart(). No return. */
 void restart_tracker_restart(restart_tracker_planned_reason_t reason,
                              restart_tracker_source_t source,

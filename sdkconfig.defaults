@@ -82,3 +82,13 @@ CONFIG_ESP_COREDUMP_STACK_SIZE=1792
 # (caught by wifi_modem/test_apps on a fresh config).
 CONFIG_LWIP_IP_FORWARD=y
 CONFIG_LWIP_IPV4_NAPT=y
+
+# Application rollback (2026-10-20, TASK_fw_update.md 6.6 item b): an updated
+# image boots PENDING_VERIFY and the bootloader boots the previous slot at the
+# next reset unless the app confirms it (main/main_rollback.c: LTE attached,
+# 120 s of uptime, or before a planned restart or a deep sleep). PROJECT_VER
+# 2 marks a bootloader built with the option (esp_ota_get_bootloader_description,
+# `system -i`); field units keep bootloader 1 until a USB flash, OTA never
+# rewrites it.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_BOOTLOADER_PROJECT_VER=2

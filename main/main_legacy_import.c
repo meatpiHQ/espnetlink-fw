@@ -15,11 +15,11 @@
 #include <string.h>
 
 #include "esp_log.h"
-#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
 #include "cJSON.h"
+#include "restart_tracker.h"
 #include "settings_manager.h"
 
 #include "filesystem.h"
@@ -178,8 +178,11 @@ void main_legacy_import_run(void)
 
     if (changed)
     {
-        ESP_LOGW(TAG, "legacy settings imported — rebooting once to apply");
+        ESP_LOGW(TAG, "legacy settings imported: rebooting once to apply");
         vTaskDelay(pdMS_TO_TICKS(250));
-        esp_restart();
+        /* through restart_tracker, never a raw esp_restart(): the next boot
+         * knows why, and the rollback hook confirms a fresh image first */
+        restart_tracker_restart(RESTART_TRACKER_PLANNED_REASON_CONFIG_APPLY,
+                                RESTART_TRACKER_SOURCE_UNKNOWN, 0);
     }
 }

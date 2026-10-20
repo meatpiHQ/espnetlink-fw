@@ -57,6 +57,15 @@ hardware/toolchain facts the standard refers to generically.
   CDC console (`esp> `), streams the image into the inactive OTA slot,
   SHA-256 verified, reboot-to-swap.
 - **Recovery/factory:** esptool over the UART0 bridge (see README §1).
+- **Rollback (2026-10-20):** `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`. An
+  updated image boots `pending_verify`; the firmware confirms it when LTE
+  attaches, at 120 s of uptime, or before a planned restart or a deep sleep
+  (`main/main_rollback.c`). A panic, a watchdog or a power cut before that
+  boots the previous image again. This needs a bootloader built with the
+  option (`CONFIG_BOOTLOADER_PROJECT_VER` 2): only a USB flash installs
+  one, OTA never rewrites the bootloader, so field units keep bootloader 1
+  (no fallback; the confirm only tidies otadata). `system -i` prints the
+  image state and the bootloader version.
 
 ## Core platform composition (standard §"Core platform components")
 

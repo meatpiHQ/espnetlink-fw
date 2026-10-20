@@ -20,6 +20,7 @@ This is the PSRAM-survival pattern `log_manager`'s crash ring reuses.
 | `restart_tracker_init()` | Validate/adopt the PSRAM state, record this boot (consumes any pending intent). Call **early** in `main`. |
 | `restart_tracker_start()` / `_stop()` | Lifecycle uniformity (§3); passive component, both trivial. |
 | `restart_tracker_mark_planned_restart(reason, source, flags)` | Announce an intentional restart without performing it. |
+| `restart_tracker_set_pre_restart_hook(fn)` | 2026-10-20 (the WiCAN's signature): a hook that runs at the start of every planned restart, in the caller's context, before the intent is recorded. One consumer: main confirms a pending image to the bootloader (the application-rollback option, `main/main_rollback.c`). NULL removes it. |
 | `restart_tracker_restart(reason, source, flags)` | Mark + `esp_restart()`. `noreturn`. Use this, never raw `esp_restart()`. |
 | `restart_tracker_get_state(out)` | Snapshot everything (history ring included). |
 | `restart_tracker_get_latest_record(out)` | This boot's record. |

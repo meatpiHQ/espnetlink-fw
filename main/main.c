@@ -454,6 +454,9 @@ void app_main(void)
     init_step("wifi_manager_init", wifi_manager_init);
     init_step("cmdline_manager_init", cmdline_manager_init);
     init_step("ota_manager_init", ota_manager_init);
+    /* the rollback confirm hook before the settings apply pass: its
+     * reboot-to-apply must not leave a fresh image to fall back */
+    init_step("main_rollback_init", main_rollback_init);
     /* 2026-10-19: an image whose project name is not ours (a WiCAN's, say)
        is refused at its first 288 bytes; the prefix also matches the old
        versioned names (espnetlink-fw_v122-...) */
@@ -656,6 +659,7 @@ void app_main(void)
 
     start_component("restart_tracker", restart_tracker_start);
     start_component("ota_manager", ota_manager_start);
+    start_component("main_rollback", main_rollback_start);
     start_component("filesystem", filesystem_start);
     start_component("cert_manager", cert_manager_start);
     start_component("i2c_bus", i2c_bus_start);

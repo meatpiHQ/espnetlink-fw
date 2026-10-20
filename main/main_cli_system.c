@@ -146,7 +146,11 @@ static int cmd_system(int argc, char **argv)
         uint8_t mac[6];
         esp_read_mac(mac, ESP_MAC_WIFI_STA);
 
+        char image[96];
+
+        main_rollback_describe(image, sizeof(image));
         printf("FW version   : espnetlink-fw_" GIT_SHA "\n");
+        printf("Image        : %s\n", image);
         printf("ESP-IDF      : %s\n", esp_get_idf_version());
         printf("Chip model   : %s rev %d\n", model_str, chip.revision);
         printf("CPU cores    : %d\n", chip.cores);
@@ -455,6 +459,11 @@ static void deep_sleep_worker_task(void *arg)
         vTaskDelete(NULL);
         return;
     }
+
+    /* the wake runs the bootloader like any reset: an image still pending
+     * its verify would fall back to the previous one (rollback option,
+     * 2026-10-20); a deliberate sleep counts as a run that earned it */
+    (void)main_rollback_confirm("deep sleep");
 
     usb_shutdown_and_deep_sleep();
     vTaskDelete(NULL);

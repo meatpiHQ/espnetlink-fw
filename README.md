@@ -94,6 +94,13 @@ Firmware updates: `python tools/cdc_ota.py` streams the current build into
 the inactive OTA slot over this console (SHA-256 verified) and reboots —
 no bootloader/UART access needed after the first flash.
 
+Since 2026-10-20 an updated image boots `pending_verify` and is confirmed
+when LTE attaches, at 120 s of uptime, or before a planned restart or deep
+sleep. On a bootloader flashed over USB from that date (version 2, shown by
+`system -i`) a crash before the confirm boots the previous image again, so
+a dev build that panics at boot silently comes back as the previous build:
+check `system -v` after flashing.
+
 The device also serves an HTTP settings API over USB Ethernet
 (`http://192.168.7.1/...`) and, once WiFi is enabled, on the hotspot
 (`ESPNetLink_<id>`, `http://192.168.80.1/api/settings`); see

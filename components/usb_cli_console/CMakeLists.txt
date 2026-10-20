@@ -9,5 +9,6 @@ idf_component_register(
     REQUIRES cherryusb freertos console vfs esp_common gps
              hw_config driver esp_hw_support settings_manager cmdline_manager
              espressif__cjson
-    PRIV_REQUIRES app_update mbedtls
+    # ota_manager: the `ota` command confirms a pending running image first
+    PRIV_REQUIRES app_update mbedtls ota_manager
 )
