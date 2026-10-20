@@ -1,0 +1,26 @@
+{
+  "slug": "espnetlink",
+  "model": "ESPNetLink",
+  "project_name": "espnetlink-fw",
+  "source_repo": "meatpiHQ/espnetlink-fw",
+  "devices_repo": "meatpiHQ/meatpi-devices",
+  "hw_letter": "",
+  "source_tag": "v{version}",
+  "asset_name": "espnetlink-fw_v{version}.bin",
+  "zip_name": "espnetlink-fw_v{version}.zip",
+  "chip": "esp32s3",
+  "stable_mirror": {
+    "repo": "meatpiHQ/espnetlink-fw",
+    "tag": "v{version}",
+    "name": "ESPNetLink {version}",
+    "footer": "release-notes/FOOTER.md"
+  },
+  "layout_name": "v1.23 (two 5 MB OTA slots, settings, storage, coredump)",
+  "layout_source": "espnetlink_partitions_table.csv (branch main)",
+  "partition_words": {
+    "storage": "stored files and logs",
+    "settings": "settings",
+    "coredump": "crash dumps"
+  },
+  "keep_in_manifest": 24
+}
