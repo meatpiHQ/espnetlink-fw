@@ -58,6 +58,8 @@ def main():
 
     # One bash script for the whole matrix: export once, loop, keep going
     # on failure, report a summary line per suite that this side parses.
+    # `timeout 600`: a test binary that never exits (an app_main that returns
+    # instead of calling exit(), 2026-10-20) must not hang the whole run.
     inner = f"""
 set -u
 . "$IDF_PATH/export.sh" >/dev/null 2>&1
@@ -77,7 +79,7 @@ for suite in {' '.join(suites)}; do
             idf.py build &&
             elf=$(ls build/*.elf) &&
             echo "running $elf" &&
-            "$elf"
+            timeout 600 "$elf"
         ) >"/work/$log" 2>&1
         if [ $? -eq 0 ]; then
             ok=1
