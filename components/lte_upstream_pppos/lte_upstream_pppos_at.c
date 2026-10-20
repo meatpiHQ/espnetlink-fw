@@ -29,6 +29,35 @@
 
 static const char *TAG = "lte_upstream_pppos"; /* §10: TAG == component dir */
 
+/* ---- the dead-AT-channel rule (2026-10-20) -------------------------------- */
+static lte_upstream_pppos_at_health_t s_at_health;
+volatile bool s_at_dead = false;
+
+void lte_at_note(esp_err_t err)
+{
+    if (lte_upstream_pppos_at_health_note(&s_at_health, err == ESP_ERR_TIMEOUT))
+    {
+        /* a modem that stopped answering (a UART break right after the PDP
+         * context on a warm reboot, bench 2026-10-20) used to cost the
+         * attach timeout, the operator scan and the CFUN wait, about
+         * 8 minutes, before the supervisor's third failure forced a cycle */
+        ESP_LOGW(TAG, "AT channel dead: %d command timeouts in a row, the "
+                      "supervisor power-cycles the modem", LTE_UPSTREAM_PPPOS_AT_DEAD_AFTER);
+        s_at_dead = true;
+    }
+}
+
+bool lte_at_dead(void)
+{
+    return s_at_dead;
+}
+
+void lte_at_health_restart(void)
+{
+    lte_upstream_pppos_at_health_reset(&s_at_health);
+    s_at_dead = false;
+}
+
 /* A PIN the SIM refused in this boot (2026-10-13): never entered again by
  * itself, whatever the supervisor retries (three wrong tries lock the SIM
  * behind its PUK). A new PIN arrives with a settings restart, which clears
@@ -48,7 +77,14 @@ static esp_err_t wait_for_sim_ready(esp_modem_dce_t *dce, uint32_t sim_wait_ms)
     while ((esp_timer_get_time() / 1000) < deadline)
     {
         char imsi[32] = {0};
-        if (esp_modem_at(dce, "AT+CIMI", imsi, 2000) == ESP_OK && imsi[0] >= '0' && imsi[0] <= '9')
+        esp_err_t cimi = esp_modem_at(dce, "AT+CIMI", imsi, 2000);
+
+        lte_at_note(cimi);
+        if (lte_at_dead())
+        {
+            return ESP_ERR_INVALID_RESPONSE; /* nothing answers: the supervisor cycles the modem */
+        }
+        if (cimi == ESP_OK && imsi[0] >= '0' && imsi[0] <= '9')
         {
             ESP_LOGI(TAG, "SIM ready (IMSI: %s) after %d attempts", imsi, attempt + 1);
             return ESP_OK;
@@ -72,6 +108,11 @@ esp_err_t wait_for_cellular_attach(esp_modem_dce_t *dce, uint32_t timeout_ms,
     const int64_t t_start = esp_timer_get_time() / 1000;
     const bool sim_ready = wait_for_sim_ready(dce, 30000) == ESP_OK;
     const uint32_t sim_wait_elapsed = (uint32_t)(esp_timer_get_time() / 1000 - t_start);
+
+    if (lte_at_dead())
+    {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
 
     /* what the SIM check found, for the status surfaces (a locked SIM
      * answers AT+CPIN? but no AT+CIMI: the PIN read below tells it from a
@@ -182,6 +223,7 @@ esp_err_t wait_for_cellular_attach(esp_modem_dce_t *dce, uint32_t timeout_ms,
         {
             memset(diag_buf, 0, sizeof(diag_buf));
             esp_err_t qerr = esp_modem_at(dce, qcfg_checks[i].query, diag_buf, 2000);
+            lte_at_note(qerr);
             if (qerr == ESP_OK && strstr(diag_buf, qcfg_checks[i].needle))
             {
                 ESP_LOGI(TAG, "%s -> %s (already correct)", qcfg_checks[i].query, diag_buf);
@@ -191,6 +233,7 @@ esp_err_t wait_for_cellular_attach(esp_modem_dce_t *dce, uint32_t timeout_ms,
                 /* Value differs or query failed – set it */
                 memset(diag_buf, 0, sizeof(diag_buf));
                 esp_err_t serr = esp_modem_at(dce, qcfg_checks[i].set_cmd, diag_buf, 2500);
+                lte_at_note(serr);
                 if (serr == ESP_OK)
                     ESP_LOGI(TAG, "%s -> %s", qcfg_checks[i].set_cmd, diag_buf[0] ? diag_buf : "OK");
                 else
@@ -207,6 +250,7 @@ esp_err_t wait_for_cellular_attach(esp_modem_dce_t *dce, uint32_t timeout_ms,
         {
             memset(diag_buf, 0, sizeof(diag_buf));
             esp_err_t perr = esp_modem_at(dce, safe_cmds[i], diag_buf, 2500);
+            lte_at_note(perr);
             if (perr == ESP_OK)
                 ESP_LOGI(TAG, "%s -> %s", safe_cmds[i], diag_buf[0] ? diag_buf : "OK");
             else
@@ -258,9 +302,13 @@ esp_err_t wait_for_cellular_attach(esp_modem_dce_t *dce, uint32_t timeout_ms,
             ESP_LOGW(TAG, "LTE attach cancelled by stop request");
             return ESP_ERR_INVALID_STATE;
         }
+        if (lte_at_dead())
+        {
+            return ESP_ERR_INVALID_RESPONSE; /* the supervisor power-cycles the modem */
+        }
 
         int rssi = 0, ber = 0;
-        (void)esp_modem_get_signal_quality(dce, &rssi, &ber);
+        lte_at_note(esp_modem_get_signal_quality(dce, &rssi, &ber));
 
         /* Detailed Quectel signal quality every 10 s */
         if ((poll_count % 5) == 0)
@@ -275,7 +323,10 @@ esp_err_t wait_for_cellular_attach(esp_modem_dce_t *dce, uint32_t timeout_ms,
          * so we prefer CEREG and fall back to CGATT if CEREG is unavailable. */
         int reg_state = 0;
         bool registered = false;
-        if (esp_modem_get_network_registration_state(dce, &reg_state) == ESP_OK)
+        esp_err_t reg_err = esp_modem_get_network_registration_state(dce, &reg_state);
+
+        lte_at_note(reg_err);
+        if (reg_err == ESP_OK)
         {
             registered = (reg_state == 1 || reg_state == 5);
             if (registered)
@@ -300,6 +351,11 @@ esp_err_t wait_for_cellular_attach(esp_modem_dce_t *dce, uint32_t timeout_ms,
 
         poll_count++;
         vTaskDelay(pdMS_TO_TICKS(2000));
+    }
+
+    if (lte_at_dead())
+    {
+        return ESP_ERR_INVALID_RESPONSE; /* no 3 min operator scan on a dead channel */
     }
 
     /* ---- timeout diagnostics: scan visible operators ---- */

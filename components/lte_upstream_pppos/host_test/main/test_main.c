@@ -270,6 +270,37 @@ void test_qtemp_c(void)
 /* The stage from the event bits, as the console always spelled it: not
  * started before the event group exists; connected wins unless the PPP
  * dropped; a drop beats a detach; otherwise it is still connecting. */
+/* The dead-AT-channel rule: answers of any kind reset the count, the fifth
+ * timeout in a row latches dead (reported once) until the next bring-up. */
+void test_at_health_rule(void)
+{
+    lte_upstream_pppos_at_health_t h;
+
+    lte_upstream_pppos_at_health_reset(&h);
+    TEST_ASSERT_FALSE(lte_upstream_pppos_at_health_note(&h, true));
+    TEST_ASSERT_FALSE(lte_upstream_pppos_at_health_note(&h, true));
+    /* an ERROR answer counts as alive */
+    TEST_ASSERT_FALSE(lte_upstream_pppos_at_health_note(&h, false));
+    TEST_ASSERT_EQUAL(0, h.timeouts);
+    for (int i = 0; i < LTE_UPSTREAM_PPPOS_AT_DEAD_AFTER - 1; i++)
+    {
+        TEST_ASSERT_FALSE(lte_upstream_pppos_at_health_note(&h, true));
+    }
+    TEST_ASSERT_FALSE(h.dead);
+    /* the fifth: dead, reported once */
+    TEST_ASSERT_TRUE(lte_upstream_pppos_at_health_note(&h, true));
+    TEST_ASSERT_TRUE(h.dead);
+    /* latched, not reported again */
+    TEST_ASSERT_FALSE(lte_upstream_pppos_at_health_note(&h, true));
+    /* an answer does not revive it */
+    TEST_ASSERT_FALSE(lte_upstream_pppos_at_health_note(&h, false));
+    TEST_ASSERT_TRUE(h.dead);
+    lte_upstream_pppos_at_health_reset(&h);
+    TEST_ASSERT_FALSE(h.dead);
+    TEST_ASSERT_EQUAL(0, h.timeouts);
+    TEST_ASSERT_FALSE(lte_upstream_pppos_at_health_note(NULL, true));
+}
+
 void test_stage_from_bits(void)
 {
     TEST_ASSERT_EQUAL_STRING("not_started", lte_upstream_pppos_stage_from(false, true, false, false));
@@ -292,6 +323,7 @@ void app_main(void)
     RUN_TEST(test_qpinc_remaining);
     RUN_TEST(test_cbc_mv);
     RUN_TEST(test_qtemp_c);
+    RUN_TEST(test_at_health_rule);
     RUN_TEST(test_stage_from_bits);
 
     exit(UNITY_END()); /* the CI verdict is this process's exit code */

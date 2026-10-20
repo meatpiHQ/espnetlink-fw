@@ -241,6 +241,8 @@ static esp_err_t modem_wait_status(bool want_on, uint32_t timeout_ms)
     return ESP_ERR_TIMEOUT;
 }
 
+static bool s_gpio_ready; /* set by modem_mgr_init: modem_mgr_power_cycle() may run */
+
 /**
  * @brief Perform a safe modem reset sequence with graceful shutdown
  *
@@ -274,6 +276,17 @@ esp_err_t modem_safe_reset_sequence(void)
     ESP_LOGI(TAG, "Powering modem ON");
     modem_pwrkey_pulse(PWRKEY_PULSE_MS_ON);
     return modem_wait_status(true, STATUS_WAIT_ON_MS);
+}
+
+esp_err_t modem_mgr_power_cycle(void)
+{
+    if (!s_gpio_ready)
+    {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    ESP_LOGW(TAG, "power cycle requested (AT channel dead or stack stuck)");
+    return modem_safe_reset_sequence();
 }
 
 /*
@@ -408,6 +421,7 @@ esp_err_t modem_mgr_init(const modem_mgr_config_t *cfg)
     ESP_LOGI(TAG, "Initializing modem manager");
 
     modem_gpio_init();
+    s_gpio_ready = true;
 
     bool at_ready = false;
 

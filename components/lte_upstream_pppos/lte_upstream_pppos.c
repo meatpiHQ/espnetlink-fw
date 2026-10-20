@@ -44,7 +44,7 @@ const EventBits_t BIT_NETWORK_DETACHED = BIT2;
 
 esp_modem_dce_t *s_dce;
 static esp_netif_t *s_netif_ppp;
-static bool s_enable_usb_share;
+bool s_enable_usb_share; /* read by the IP event handler */
 volatile bool s_monitor_running;
 TaskHandle_t s_monitor_task;
 
@@ -98,162 +98,6 @@ static char s_saved_pass[32];
 static char s_saved_pin[16];
 
 volatile bool s_time_synced = false;
-
-static void on_ppp_changed(void *arg, esp_event_base_t event_base, int32_t event_id, void *event_data)
-{
-    (void)arg;
-    (void)event_base;
-    (void)event_data;
-
-    switch (event_id)
-    {
-    case NETIF_PPP_ERRORNONE:
-        ESP_LOGI(TAG, "PPP status: OK");
-        break;
-    case NETIF_PPP_ERRORPARAM:
-        ESP_LOGE(TAG, "PPP error: invalid parameter");
-        break;
-    case NETIF_PPP_ERROROPEN:
-        ESP_LOGE(TAG, "PPP error: unable to open session");
-        break;
-    case NETIF_PPP_ERRORDEVICE:
-        ESP_LOGE(TAG, "PPP error: invalid I/O device");
-        break;
-    case NETIF_PPP_ERRORALLOC:
-        ESP_LOGE(TAG, "PPP error: alloc failed");
-        break;
-    case NETIF_PPP_ERRORUSER:
-        ESP_LOGI(TAG, "PPP status: user interrupt (expected during mode changes/stop)");
-        break;
-    case NETIF_PPP_ERRORCONNECT:
-        ESP_LOGW(TAG, "PPP error: connection lost");
-        break;
-    case NETIF_PPP_ERRORAUTHFAIL:
-        ESP_LOGE(TAG, "PPP error: auth failed (check APN/user/pass and PPP auth config)");
-        break;
-    case NETIF_PPP_ERRORPROTOCOL:
-        ESP_LOGE(TAG, "PPP error: protocol error");
-        break;
-    case NETIF_PPP_ERRORPEERDEAD:
-        ESP_LOGE(TAG, "PPP error: peer not responding (timeout)");
-        break;
-    case NETIF_PPP_ERRORIDLETIMEOUT:
-        ESP_LOGW(TAG, "PPP error: idle timeout");
-        break;
-    case NETIF_PPP_ERRORCONNECTTIME:
-        ESP_LOGE(TAG, "PPP error: connect time");
-        break;
-    case NETIF_PPP_ERRORLOOPBACK:
-        ESP_LOGE(TAG, "PPP error: loopback");
-        break;
-    default:
-        ESP_LOGI(TAG, "PPP status event %ld", (long)event_id);
-        break;
-    }
-}
-
-static void on_ip_event(void *arg, esp_event_base_t event_base, int32_t event_id, void *event_data)
-{
-    (void)arg;
-    (void)event_base;
-
-    if (event_id == IP_EVENT_PPP_GOT_IP)
-    {
-        ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
-        esp_netif_t *netif = event->esp_netif;
-
-        esp_netif_dns_info_t dns_info;
-        uint32_t dns_main_addr = 0;
-
-        gpio_set_level(LED_RED_PIN, 0); /* active-low: LED ON */
-        ESP_LOGI(TAG, "PPP GOT IP");
-        ESP_LOGI(TAG, "IP      : " IPSTR, IP2STR(&event->ip_info.ip));
-        ESP_LOGI(TAG, "Netmask : " IPSTR, IP2STR(&event->ip_info.netmask));
-        ESP_LOGI(TAG, "Gateway : " IPSTR, IP2STR(&event->ip_info.gw));
-        if (esp_netif_get_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns_info) == ESP_OK)
-        {
-            ESP_LOGI(TAG, "DNS1    : " IPSTR, IP2STR(&dns_info.ip.u_addr.ip4));
-            dns_main_addr = dns_info.ip.u_addr.ip4.addr;
-        }
-        if (esp_netif_get_dns_info(netif, ESP_NETIF_DNS_BACKUP, &dns_info) == ESP_OK)
-        {
-            ESP_LOGI(TAG, "DNS2    : " IPSTR, IP2STR(&dns_info.ip.u_addr.ip4));
-        }
-
-        portENTER_CRITICAL(&s_status_mux);
-        s_status.current_ip = event->ip_info.ip;
-        portEXIT_CRITICAL(&s_status_mux);
-
-        if (s_enable_usb_share)
-        {
-            esp_err_t share_err = usb_dev_ethernet_enable_sharing(dns_main_addr);
-            if (share_err != ESP_OK)
-            {
-                ESP_LOGW(TAG, "usb_dev_ethernet_enable_sharing failed: %s", esp_err_to_name(share_err));
-            }
-        }
-
-        /* Sync system clock from modem network time (runs in a short-lived
-         * task because AT commands block and event handlers must be fast) */
-        xTaskCreate(lte_time_sync_task, "lte_tsync", 3072, NULL, 5, NULL);
-
-        if (s_evt)
-        {
-            xEventGroupClearBits(s_evt, BIT_DISCONNECTED);
-            xEventGroupSetBits(s_evt, BIT_CONNECTED);
-        }
-
-        /* ESPNetLink: publish the WAN uplink into dev_status. The
-         * eth_connected bit's WiCAN semantic is "the uplink this dongle
-         * provides" (their usb_host side sets it for THIS device's
-         * RNDIS) — on the dongle itself, LTE PPP is that same uplink.
-         * Consumers gating on DEV_STATUS_NETWORK_CONNECTED_MASK
-         * (vpn_manager, ha_webhooks, /api/status network_connected)
-         * work unmodified. */
-        dev_status_manager_set(DEV_STATUS_BIT_ETH_CONNECTED);
-    }
-    else if (event_id == IP_EVENT_PPP_LOST_IP)
-    {
-        gpio_set_level(LED_RED_PIN, 1); /* active-low: LED OFF */
-        ESP_LOGW(TAG, "PPP LOST IP");
-        portENTER_CRITICAL(&s_status_mux);
-        s_status.current_ip.addr = 0;
-        portEXIT_CRITICAL(&s_status_mux);
-        if (s_evt)
-        {
-            xEventGroupClearBits(s_evt, BIT_CONNECTED);
-            xEventGroupSetBits(s_evt, BIT_DISCONNECTED);
-        }
-
-        dev_status_manager_clear(DEV_STATUS_BIT_ETH_CONNECTED);
-    }
-}
-
-static esp_err_t register_handlers(void)
-{
-    esp_err_t err;
-
-    err = esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, &on_ip_event, NULL);
-    if (err != ESP_OK)
-    {
-        return err;
-    }
-
-    err = esp_event_handler_register(NETIF_PPP_STATUS, ESP_EVENT_ANY_ID, &on_ppp_changed, NULL);
-    if (err != ESP_OK)
-    {
-        (void)esp_event_handler_unregister(IP_EVENT, ESP_EVENT_ANY_ID, &on_ip_event);
-        return err;
-    }
-
-    return ESP_OK;
-}
-
-static void unregister_handlers(void)
-{
-    (void)esp_event_handler_unregister(IP_EVENT, ESP_EVENT_ANY_ID, &on_ip_event);
-    (void)esp_event_handler_unregister(NETIF_PPP_STATUS, ESP_EVENT_ANY_ID, &on_ppp_changed);
-}
 
 /* -----------------------------------------------------------------------
  * lte_save_config – deep-copy caller's config so we can reconnect later.
@@ -330,7 +174,7 @@ void lte_inner_stop(void)
         s_netif_ppp = NULL;
     }
 
-    unregister_handlers();
+    lte_unregister_handlers();
 
     if (s_evt)
     {
@@ -357,6 +201,7 @@ esp_err_t lte_inner_start(const lte_upstream_pppos_config_t *cfg)
 
     s_enable_usb_share = cfg->enable_usb_ncm_sharing;
     s_sim_state = LTE_SIM_UNKNOWN;   /* learned again by this bring-up */
+    lte_at_health_restart(); /* the dead-AT-channel rule starts clean */
 
     ESP_LOGI(TAG, "PPPoS start: apn='%s' hwfc=%s baud=%d share_usb=%s", cfg->apn,
              cfg->hw_flow_control ? "on" : "off",
@@ -399,7 +244,7 @@ esp_err_t lte_inner_start(const lte_upstream_pppos_config_t *cfg)
 
     xEventGroupClearBits(s_evt, BIT_CONNECTED | BIT_DISCONNECTED | BIT_NETWORK_DETACHED);
 
-    err = register_handlers();
+    err = lte_register_handlers();
     if (err != ESP_OK)
     {
         vEventGroupDelete(s_evt);
@@ -411,7 +256,7 @@ esp_err_t lte_inner_start(const lte_upstream_pppos_config_t *cfg)
     s_netif_ppp = esp_netif_new(&netif_ppp_config);
     if (!s_netif_ppp)
     {
-        unregister_handlers();
+        lte_unregister_handlers();
         vEventGroupDelete(s_evt);
         s_evt = NULL;
         return ESP_ERR_NO_MEM;
@@ -538,8 +383,10 @@ esp_err_t lte_inner_start(const lte_upstream_pppos_config_t *cfg)
     if (err != ESP_OK)
     {
         /* §10: the supervisor retries this start; a W, not an E */
-        ESP_LOGW(TAG, "Cellular not attached: %s (will retry)",
-                 esp_err_to_name(err));
+        ESP_LOGW(TAG, "%s: %s (%s)",
+                 s_at_dead ? "Modem AT channel dead" : "Cellular not attached",
+                 esp_err_to_name(err),
+                 s_at_dead ? "the supervisor power-cycles it now" : "will retry");
         lte_inner_stop();
         return err;
     }

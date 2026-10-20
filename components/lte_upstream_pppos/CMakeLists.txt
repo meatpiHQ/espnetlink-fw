@@ -1,8 +1,10 @@
 idf_component_register(
     SRCS "lte_upstream_pppos_status.c" "lte_upstream_pppos.c"
          "lte_upstream_pppos_cli.c"
+         "lte_upstream_pppos_cli_json.c"
          "lte_upstream_pppos_monitor.c"
          "lte_upstream_pppos_at.c"
+         "lte_upstream_pppos_events.c"
          "lte_upstream_pppos_usb.cpp"
          "lte_upstream_pppos_settings.c"
          "lte_upstream_pppos_http.c"

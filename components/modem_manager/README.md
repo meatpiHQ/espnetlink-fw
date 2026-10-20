@@ -14,10 +14,17 @@ and answers the next at once), so a fresh modem is ready about 10 s after
 power-on and a configured one on its first AT. Measured with the quick
 scan alone: modem ready at 16.8 s instead of 42.0 s.
 
+`modem_mgr_power_cycle()` (GPIO only: PWRKEY and STATUS, no UART) is the
+LTE engine's remedy for an AT channel that stopped answering: five command
+timeouts in a row and the modem is cycled at once instead of after the
+eight-minute attach, scan and CFUN sequence (2026-10-20).
+
 ## API
 
 - `modem_mgr_config_t` — UART port + TX/RX/RTS/CTS pins, PWR_KEY/STATUS/DTR control pins, STATUS polarity (`status_on_is_low`, true for BG95).
 - `esp_err_t modem_mgr_init(const modem_mgr_config_t *cfg)` — full power-up + AT sync + 3 Mbaud/flow-control configuration. Blocking (may take seconds; STATUS waits up to 30 s each way). Call once at boot; config is copied internally.
+
+- `esp_err_t modem_mgr_power_cycle(void)`: graceful power-off then power-on over PWRKEY/STATUS, GPIO only (no UART traffic, so it works with a dead AT channel); needs the pins of a previous `modem_mgr_init()`, else `ESP_ERR_INVALID_STATE`. The LTE engine's remedy for five command timeouts in a row (2026-10-20).
 
 No `_start`/`_stop`: one-shot initialiser (pre-standard surface).
 

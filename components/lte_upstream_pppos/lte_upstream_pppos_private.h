@@ -50,6 +50,16 @@ extern lte_upstream_pppos_config_t s_saved_cfg;
 esp_err_t lte_inner_start(const lte_upstream_pppos_config_t *cfg);
 void lte_inner_stop(void);
 
+/* lte_upstream_pppos_cli.c / lte_upstream_pppos_cli_json.c: the `lte`
+ * command's shared pieces (the PSM timer decoder, the -j JSON document) */
+int32_t psm_decode_timer(const char *bits8);
+int lte_cli_print_json(lte_status_t st, esp_err_t status_err);
+
+/* lte_upstream_pppos_events.c: the PPP status and IP event handlers */
+esp_err_t lte_register_handlers(void);
+void lte_unregister_handlers(void);
+extern bool s_enable_usb_share;   /* lte_upstream_pppos.c; read on GOT_IP */
+
 /* lte_upstream_pppos.c: what the bring-up learned about the SIM (the
  * attach wait in _at.c reports it; GET /api/lte and the health show it) */
 void lte_sim_note(lte_sim_state_t s);
@@ -60,6 +70,17 @@ void lte_sim_note(lte_sim_state_t s);
  * engine never started (then there is no DCE either). Recursive. */
 bool lte_dce_lock(uint32_t timeout_ms);
 void lte_dce_unlock(void);
+
+/* lte_upstream_pppos_at.c: the dead-AT-channel rule applied to the engine's
+ * own commands (the SIM wait, the attach loop, the configuration commands,
+ * the monitor). lte_at_note() feeds every result; lte_at_dead() is latched
+ * until lte_inner_start() calls lte_at_health_restart(); s_at_dead wakes the
+ * supervisor, which power-cycles the modem and restarts at once. Console
+ * queries do not feed it (they have their own bound). */
+void lte_at_note(esp_err_t err);
+bool lte_at_dead(void);
+void lte_at_health_restart(void);
+extern volatile bool s_at_dead;
 
 /* lte_upstream_pppos_at.c: SIM readiness + attach/registration wait */
 esp_err_t wait_for_cellular_attach(esp_modem_dce_t *dce, uint32_t timeout_ms,

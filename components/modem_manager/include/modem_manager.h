@@ -94,6 +94,16 @@ typedef struct {
  */
 esp_err_t modem_mgr_init(const modem_mgr_config_t *cfg);
 
+/**
+ * @brief Power-cycle the modem over PWRKEY and STATUS: graceful off, then
+ *        on (up to 60 s worst case). GPIO only, no UART traffic, so it works
+ *        when the AT channel is dead. Needs the pins of a previous
+ *        modem_mgr_init(); ESP_ERR_INVALID_STATE before that. The LTE
+ *        engine calls it when its commands time out five times in a row
+ *        (2026-10-20).
+ */
+esp_err_t modem_mgr_power_cycle(void);
+
 #ifdef __cplusplus
 }
 #endif

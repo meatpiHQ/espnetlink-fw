@@ -127,6 +127,26 @@ bool lte_upstream_pppos_cbc_mv(const char *resp, int *mv);
  *  `modem_temp_c`). Pure; false when no temperature is present. */
 bool lte_upstream_pppos_qtemp_c(const char *resp, int *temp_c);
 
+/**
+ * The dead-AT-channel rule (pure, host-tested): consecutive command
+ * timeouts. An answer of any kind (OK or ERROR) resets the count; the
+ * LTE_UPSTREAM_PPPOS_AT_DEAD_AFTER-th timeout in a row latches the channel dead until the
+ * next bring-up resets it, and the engine power-cycles the modem instead of
+ * waiting out its attach, operator-scan and CFUN timeouts (about 8 minutes
+ * on a modem that stopped answering after a warm reboot, 2026-10-20).
+ */
+#define LTE_UPSTREAM_PPPOS_AT_DEAD_AFTER 5
+
+typedef struct
+{
+    int  timeouts; /* consecutive timeouts so far */
+    bool dead;     /* latched until lte_upstream_pppos_at_health_reset() */
+} lte_upstream_pppos_at_health_t;
+
+void lte_upstream_pppos_at_health_reset(lte_upstream_pppos_at_health_t *h);
+/** Note one command result. Returns true exactly when the channel turns dead. */
+bool lte_upstream_pppos_at_health_note(lte_upstream_pppos_at_health_t *h, bool timed_out);
+
 /** The bring-up stage as one word (pure; the `lte -j` console spelling):
  *  "not_started" | "connecting" | "connected" | "ppp_disconnected" |
  *  "network_detached". */

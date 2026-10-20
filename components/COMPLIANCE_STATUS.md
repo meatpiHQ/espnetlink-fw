@@ -80,7 +80,7 @@ real LTE vs self-hosted Headscale.
 
 | Item | Status | Notes |
 |---|---|---|
-| ≤700-line files | ✅* | All split by responsibility (verbatim byte-sliced moves, verified on device): gps.c 613 + gps_cli.c; modem_manager.c 550 + _probe.c 642; lte_upstream_pppos.c 696 + _cli.c 619 + _monitor.c 515 + _at.c 320. *Documented exception: usb_cli_console.c stays at 858 — the console task, line editor, GPS-stream escape state and TX ring share 9 statics with no clean responsibility seam (§1: "never split mid-logic just to hit the number") |
+| ≤700-line files | ✅* | All split by responsibility (verbatim byte-sliced moves, verified on device): gps.c 613 + gps_cli.c; modem_manager.c 564 + _probe.c 389 + _config.c 375 (2026-10-20: the quick scan pushed _probe.c past 700, the AT+IFC/IPR negotiation and version log moved out); lte_upstream_pppos.c 651 + _events.c 190 + _cli.c 385 + _cli_json.c 355 + _monitor.c 551 + _at.c 429 (2026-10-20: the engine file had reached 804 and the command file 702; the PPP/IP event handlers and the `lte -j` document moved out). *Documented exception: usb_cli_console.c stays at 858: the console task, line editor, GPS-stream escape state and TX ring share 9 statics with no clean responsibility seam (section 1: "never split mid-logic just to hit the number") |
 | Allman everywhere | ✅ | usb_cdc_host_manager.cpp + usb_dev_bridge.c reformatted with the new repo-root .clang-format (Allman, 4-space, 100 col) |
 | README.md per component | ✅ | All 11 legacy/product components + all ported components |
 | idf_component.yml per component | ✅ | Every component declares its own managed deps (main's manifest retained) |

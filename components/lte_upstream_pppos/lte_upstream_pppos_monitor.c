@@ -204,7 +204,10 @@ static void lte_monitor_task(void *arg)
         /* --- Gather metrics --- */
 
         int rssi = 99, ber = 99;
-        if (esp_modem_get_signal_quality(s_dce, &rssi, &ber) == ESP_OK)
+        esp_err_t sq_err = esp_modem_get_signal_quality(s_dce, &rssi, &ber);
+
+        lte_at_note(sq_err);
+        if (sq_err == ESP_OK)
         {
             int rssi_dbm = (rssi < 99) ? (rssi * 2 - 113) : 0;
             ESP_LOGD(TAG_MON, "Signal: RSSI=%d (%d dBm), BER=%d", rssi, rssi_dbm, ber);
@@ -220,7 +223,16 @@ static void lte_monitor_task(void *arg)
          * the supervisor from ever seeing a healthy connection. */
         int reg_state = 0;
         bool net_registered = false;
-        if (esp_modem_get_network_registration_state(s_dce, &reg_state) == ESP_OK)
+        esp_err_t reg_err = esp_modem_get_network_registration_state(s_dce, &reg_state);
+
+        lte_at_note(reg_err);
+        if (lte_at_dead())
+        {
+            /* the supervisor power-cycles the modem; nothing this task
+             * could report from here would be a reading */
+            break;
+        }
+        if (reg_err == ESP_OK)
         {
             net_registered = (reg_state == 1 || reg_state == 5);
             ESP_LOGD(TAG_MON, "Network: %s (CEREG state=%d)",
@@ -365,6 +377,10 @@ static void lte_supervisor_task(void *arg)
                 bits = BIT_DISCONNECTED;
                 break;
             }
+            if (s_at_dead)
+            {
+                break; /* the dead-AT-channel rule: act now */
+            }
         }
 
         if (!s_supervisor_running)
@@ -372,6 +388,7 @@ static void lte_supervisor_task(void *arg)
             break;
         }
 
+        const bool at_dead = s_at_dead;
         const bool explicit_disconnect = (bits & BIT_DISCONNECTED) != 0;
 
         portENTER_CRITICAL(&s_status_mux);
@@ -380,9 +397,9 @@ static void lte_supervisor_task(void *arg)
         const bool net_ok  = s_status.attached;
         portEXIT_CRITICAL(&s_status_mux);
 
-        if (valid && ppp_up && net_ok)
+        if (!at_dead && valid && ppp_up && net_ok)
         {
-            /* Truly healthy – reset all counters */
+            /* Truly healthy: reset all counters */
             consecutive_down     = 0;
             consecutive_detached = 0;
             consecutive_failures = 0;
@@ -390,9 +407,16 @@ static void lte_supervisor_task(void *arg)
             continue;
         }
 
-        bool do_reconnect = false;
+        bool do_reconnect = at_dead;
 
-        if (explicit_disconnect)
+        if (at_dead)
+        {
+            /* five command timeouts in a row: the modem stopped answering
+             * (a UART break after a warm reboot, bench 2026-10-20) */
+            consecutive_down     = 0;
+            consecutive_detached = 0;
+        }
+        else if (explicit_disconnect)
         {
             /* Explicit IP-lost event – act immediately */
             ESP_LOGW(TAG_SUP, "BIT_DISCONNECTED received");
@@ -445,9 +469,12 @@ static void lte_supervisor_task(void *arg)
             continue;
         }
 
-        ESP_LOGW(TAG_SUP, "PPP connection lost – reconnecting in %u ms", backoff_ms);
+        const unsigned wait_ms = at_dead ? 0 : backoff_ms; /* a dead channel waits for nothing */
 
-        for (unsigned w = 0; w < backoff_ms && s_supervisor_running; w += 500)
+        ESP_LOGW(TAG_SUP, "%s: reconnecting in %u ms",
+                 at_dead ? "Modem AT channel dead" : "PPP connection lost", wait_ms);
+
+        for (unsigned w = 0; w < wait_ms && s_supervisor_running; w += 500)
         {
             vTaskDelay(pdMS_TO_TICKS(500));
         }
@@ -460,13 +487,22 @@ static void lte_supervisor_task(void *arg)
         ESP_LOGI(TAG_SUP, "Tearing down LTE stack...");
         lte_inner_stop();
 
-        /* After POWER_CYCLE_THRESHOLD consecutive failures the modem is likely
-         * hung (bad state, crashed firmware, hardware issue).  Force a hard
-         * power-cycle via modem_manager so we never stay stuck forever. */
-        if (consecutive_failures >= POWER_CYCLE_THRESHOLD)
+        /* A dead AT channel, or POWER_CYCLE_THRESHOLD consecutive failures
+         * (hung modem, crashed firmware, hardware issue): a real power cycle
+         * over PWRKEY/STATUS now, then the full bring-up including
+         * modem_manager, so the stack never stays stuck for long. */
+        if (at_dead || consecutive_failures >= POWER_CYCLE_THRESHOLD)
         {
-            ESP_LOGW(TAG_SUP, "Modem unresponsive after %d attempts – forcing power-cycle",
-                     consecutive_failures);
+            ESP_LOGW(TAG_SUP, "%s: power-cycling the modem",
+                     at_dead ? "AT channel dead"
+                             : "modem unresponsive after repeated attempts");
+
+            esp_err_t perr = modem_mgr_power_cycle();
+
+            if (perr != ESP_OK)
+            {
+                ESP_LOGW(TAG_SUP, "modem power cycle: %s (continuing)", esp_err_to_name(perr));
+            }
             s_saved_cfg.init_modem_manager = true;
         }
 

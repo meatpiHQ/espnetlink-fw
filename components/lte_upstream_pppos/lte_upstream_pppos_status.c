@@ -236,3 +236,38 @@ bool lte_upstream_pppos_qtemp_c(const char *resp, int *temp_c)
     }
     return true;
 }
+
+/* ---- the dead-AT-channel rule (2026-10-20) -------------------------------- */
+
+void lte_upstream_pppos_at_health_reset(lte_upstream_pppos_at_health_t *h)
+{
+    if (h != NULL)
+    {
+        h->timeouts = 0;
+        h->dead = false;
+    }
+}
+
+bool lte_upstream_pppos_at_health_note(lte_upstream_pppos_at_health_t *h, bool timed_out)
+{
+    if (h == NULL || h->dead)
+    {
+        return false;
+    }
+
+    if (!timed_out)
+    {
+        h->timeouts = 0; /* OK or ERROR: the modem is there */
+        return false;
+    }
+
+    h->timeouts++;
+
+    if (h->timeouts >= LTE_UPSTREAM_PPPOS_AT_DEAD_AFTER)
+    {
+        h->dead = true;
+        return true;
+    }
+
+    return false;
+}
