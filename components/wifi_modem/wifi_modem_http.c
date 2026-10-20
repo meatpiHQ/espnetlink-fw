@@ -5,7 +5,9 @@
  *   GET  /api/wifi_modem              health document for the WiCAN poller
  *                                     (uplink + GPS + AP + USB state, no
  *                                     secrets)
- *   GET  /api/wifi_modem/credentials  {ssid, password, device_id} — ONLY for
+ *   GET  /api/wifi_modem/credentials  {ssid, password, device_id, ap_enabled,
+ *                                     ap_started} from the stored settings
+ *                                     (radio on or off): ONLY for
  *                                     requests that did not arrive over WiFi
  *                                     (the USB link: point-to-point, the
  *                                     WiCAN pairing channel). 403 otherwise.
@@ -27,7 +29,6 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_timer.h"
-#include "esp_wifi.h"
 #include "lwip/sockets.h"
 
 #include "cJSON.h"
@@ -129,13 +130,15 @@ static void add_ap(cJSON *o)
         return;
     }
 
-    wifi_config_t wc;
+    char ssid[33] = "";
     char ip[16] = "";
 
-    if (esp_wifi_get_config(WIFI_IF_AP, &wc) == ESP_OK)
+    /* the stored SSID, radio on or off (WiFi ships off by default) */
+    if (wifi_manager_get_ap_credentials(ssid, sizeof(ssid), NULL, 0) == ESP_OK)
     {
-        cJSON_AddStringToObject(ap, "ssid", (const char *)wc.ap.ssid);
+        cJSON_AddStringToObject(ap, "ssid", ssid);
     }
+    cJSON_AddBoolToObject(ap, "enabled", wifi_manager_mode_has_ap());
     if (wifi_manager_get_ap_ip(ip, sizeof(ip)) == ESP_OK)
     {
         cJSON_AddStringToObject(ap, "ip", ip);
@@ -262,12 +265,16 @@ static esp_err_t credentials_get_handler(httpd_req_t *req)
                                    "credentials are served over USB only");
     }
 
-    wifi_config_t wc;
+    /* the stored credentials, served with the radio off as well: the
+     * WiCAN reads them, enables the AP, then joins it (WiFi ships off) */
+    char ssid[33];
+    char password[65];
 
-    if (esp_wifi_get_config(WIFI_IF_AP, &wc) != ESP_OK)
+    if (wifi_manager_get_ap_credentials(ssid, sizeof(ssid), password,
+                                        sizeof(password)) != ESP_OK)
     {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
-                                   "AP not configured");
+                                   "AP credentials unavailable");
     }
 
     cJSON *o = cJSON_CreateObject();
@@ -278,9 +285,10 @@ static esp_err_t credentials_get_handler(httpd_req_t *req)
                                    "no memory");
     }
 
-    cJSON_AddStringToObject(o, "ssid", (const char *)wc.ap.ssid);
-    cJSON_AddStringToObject(o, "password", (const char *)wc.ap.password);
+    cJSON_AddStringToObject(o, "ssid", ssid);
+    cJSON_AddStringToObject(o, "password", password);
     cJSON_AddStringToObject(o, "device_id", dev_status_manager_device_id());
+    cJSON_AddBoolToObject(o, "ap_enabled", wifi_manager_mode_has_ap());
     cJSON_AddBoolToObject(o, "ap_started", wifi_manager_is_ap_started());
     ESP_LOGI(TAG, "AP credentials handed to the USB host");
     return send_json(req, o);

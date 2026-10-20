@@ -5,11 +5,15 @@
  *        the `cli` setting.
  *
  *   wifi_modem                     status summary (one line)
- *   wifi_modem -k                  AP credentials (SSID + password): the
+ *   wifi_modem -k                  AP credentials from the stored settings
+ *                                  (ap_ssid, ap_password, ap_enabled): the
  *                                  only place the per-device password is
  *                                  ever printed; console surfaces need
  *                                  physical/USB access. With usb_mode=console
- *                                  this is the owner's way back in.
+ *                                  this is the owner's way back in. Answers
+ *                                  with the radio off too (WiFi ships off):
+ *                                  ap_enabled=0 then, and the password
+ *                                  applies the moment the AP is enabled.
  *   wifi_modem -u auto|ncm|console persist usb_mode (reboot to apply)
  *   wifi_modem -a 0|1              persist ap_share (reboot to apply)
  *   wifi_modem -d 0|1              runtime USB data cut / restore (what the
@@ -24,7 +28,6 @@
 #include "argtable3/argtable3.h"
 #include "driver/gpio.h"
 #include "esp_console.h"
-#include "esp_wifi.h"
 
 #include "cmdline_manager.h"
 #include "hw_config.h"
@@ -66,16 +69,23 @@ static void print_status(void)
 
 static int print_key(void)
 {
-    wifi_config_t wc;
+    char ssid[33];
+    char password[65];
+    esp_err_t err = wifi_manager_get_ap_credentials(ssid, sizeof(ssid),
+                                                    password, sizeof(password));
 
-    if (esp_wifi_get_config(WIFI_IF_AP, &wc) != ESP_OK)
+    if (err != ESP_OK)
     {
-        cmdline_printf("AP not configured\n");
+        cmdline_printf("AP credentials unavailable: %s\n", esp_err_to_name(err));
         return 1;
     }
 
-    cmdline_printf("ap_ssid=%s ap_password=%s\n", (const char *)wc.ap.ssid,
-                   (const char *)wc.ap.password);
+    /* the stored settings answer with the radio off as well (2026-10-20:
+     * the live esp_wifi config used before only exists for a started
+     * driver, so this printed "AP not configured" on every unit shipping
+     * with WiFi off). ap_enabled: the configured mode has an AP. */
+    cmdline_printf("ap_ssid=%s ap_password=%s ap_enabled=%d\n", ssid, password,
+                   (int)wifi_manager_mode_has_ap());
     return 0;
 }
 

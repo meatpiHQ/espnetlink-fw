@@ -41,6 +41,7 @@ by the future button/input manager).
 | `wifi_manager_get_sta_ip(buf,len)` | Current STA IPv4 ("" if none) — caller buffer, no shared statics. |
 | `wifi_manager_get_ap_station_count()` | Associated AP clients. |
 | `wifi_manager_get_sta_dns(...)` | Main/backup DNS as strings ("N/A" fallback). |
+| `wifi_manager_get_ap_credentials(ssid,len,pass,len)` | The AP SSID (per-device default when the setting is empty) and password as the stored settings hold them (the first boot provisions the password after the boot apply and, with WiFi off, does not reboot), radio on or off; `ESP_ERR_INVALID_STATE` before the settings applied. ESPNetLink port: the label and the pairing channel with WiFi off. |
 | `wifi_manager_get_event_group()` | Event group with `WIFI_MANAGER_BIT_*` for waiters. |
 | `wifi_manager_scan_networks()` | Blocking scan → malloc'd JSON (caller frees). |
 | `wifi_manager_set_callbacks(cbs)` | STA up/down + AP client join/leave hooks (event-loop context). |

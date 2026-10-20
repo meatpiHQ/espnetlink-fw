@@ -9,8 +9,13 @@
  */
 #include "wifi_manager.h"
 
+#include <stdio.h>
+
 #include "esp_log.h"
 #include "esp_wifi.h"
+
+#include "cJSON.h"
+#include "settings_manager.h"
 
 #include "wifi_manager_private.h"
 
@@ -41,6 +46,55 @@ bool wifi_manager_mode_has_ap(void)
     const wm_config_t *cfg = wm_settings_config();
 
     return cfg->mode == WM_MODE_AP || cfg->mode == WM_MODE_APSTA;
+}
+
+esp_err_t wifi_manager_get_ap_credentials(char *ssid, size_t ssid_len,
+                                          char *password, size_t password_len)
+{
+    if (!wm_settings_is_configured())
+    {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    /* The boot-applied config derives the per-device SSID and holds the
+     * password whatever the mode (valid with the radio off, WiFi ships off
+     * since 2026-10-18). The password itself comes from the STORED
+     * settings: the first boot provisions it after the boot apply and, with
+     * WiFi off, no longer reboots, so the snapshot still said "12345678"
+     * when the production station read the label (2026-10-20). What is
+     * stored is what applies at the next boot and what the user types. */
+    const wm_config_t *cfg = wm_settings_config();
+    const char *ssid_src = cfg->ap.ssid;
+    const char *pass_src = cfg->ap.password;
+    cJSON *stored = NULL;
+
+    if (settings_manager_get("wifi_manager", &stored) == ESP_OK && stored != NULL)
+    {
+        const cJSON *s = cJSON_GetObjectItemCaseSensitive(stored, "ap_ssid");
+        const cJSON *p = cJSON_GetObjectItemCaseSensitive(stored, "ap_password");
+
+        if (cJSON_IsString(s) && s->valuestring[0] != '\0')
+        {
+            ssid_src = s->valuestring;
+        }
+        if (cJSON_IsString(p) && p->valuestring[0] != '\0')
+        {
+            pass_src = p->valuestring;
+        }
+    }
+
+    if (ssid != NULL && ssid_len > 0)
+    {
+        snprintf(ssid, ssid_len, "%s", ssid_src);
+    }
+
+    if (password != NULL && password_len > 0)
+    {
+        snprintf(password, password_len, "%s", pass_src);
+    }
+
+    cJSON_Delete(stored);
+    return ESP_OK;
 }
 
 /** Recompute the esp_wifi mode from (configured mode − suspensions). */

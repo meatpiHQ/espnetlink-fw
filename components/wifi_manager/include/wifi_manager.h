@@ -123,6 +123,22 @@ bool wifi_manager_mode_has_sta(void);
 bool wifi_manager_mode_has_ap(void);
 
 /**
+ * The AP credentials as the STORED settings hold them, whatever the radio
+ * state: the SSID (`ap_ssid`, or the per-device default when that setting
+ * is empty) and `ap_password`. Stored, not boot-applied: the first boot
+ * provisions the per-device password after the boot apply and, with WiFi
+ * off, does not reboot, so only the stored value is the one the user will
+ * type. esp_wifi_get_config() only answers for a started driver; this
+ * answers from settings_manager_start() on, with the radio off (mode `off`)
+ * as well as on. Either output may be NULL.
+ * ESP_ERR_INVALID_STATE before the settings were applied. ESPNetLink port
+ * (2026-10-20): WiFi ships off, and the production label and the WiCAN
+ * pairing channel still need the password.
+ */
+esp_err_t wifi_manager_get_ap_credentials(char *ssid, size_t ssid_len,
+                                          char *password, size_t password_len);
+
+/**
  * Register the component's /api/wifi/status + /api/wifi/scan routes with
  * http_server_manager (HTTP_API.md §7). Called by main ONLY in compositions
  * that include the HTTP server, after http_server_manager_init(); the rest

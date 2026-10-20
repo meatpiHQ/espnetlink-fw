@@ -126,7 +126,10 @@ The password is never logged (§10) and never appears in an HTTP document.
 Read it on a console with **`wifi_modem -k`** (the USB CDC console in
 every mode, UART0 when `cmdline_manager.uart` is on); that is also how
 production reads it for the label, and how an owner who forgot it gets it
-back. The web UI can set a new one (`PUT /api/settings/wifi_manager` with a
+back. Both answer from the stored settings, so they work with the radio
+off; `ap_enabled=0` then says the AP is not on yet (the console printed
+"AP not configured" with WiFi off until 2026-10-20). The web UI can set a
+new one (`PUT /api/settings/wifi_manager` with a
 non-empty `ap_password`), over USB in `auto` / `ncm`.
 
 **WiFi is off by default since 2026-10-18** (`wifi_manager.mode` = `off`).
@@ -167,7 +170,8 @@ known, `ip` while connected. The full fix is `GET /api/gps`; settings are
 `GET/PUT /api/settings/wifi_modem`.
 
 `GET /api/wifi_modem/credentials` answers `{"ssid","password","device_id",
-"ap_started"}`. **Served only when the request did not arrive on a WiFi
+"ap_enabled","ap_started"}` from the stored settings, with the radio off as
+well: the host reads the key, enables the AP, then joins it. **Served only when the request did not arrive on a WiFi
 interface** (the local socket address is neither the AP nor the STA
 address), i.e. over the USB link, which is point-to-point; otherwise
 `403`. This is the WiCAN's pairing channel.
@@ -188,7 +192,7 @@ restore, and repeated cut/restore cycles were clean.
 | Invocation | Output |
 |---|---|
 | `wifi_modem` | `usb_mode=auto usb_data=0 usb_ethernet=1 ap_share=1 napt=1 ap_ip=192.168.80.1 clients=1 upstream_dns=101.168.244.101 mux SEL1=1 SEL2=1` |
-| `wifi_modem -k` | `ap_ssid=ESPNetLink_894A5D ap_password=<12 chars>` |
+| `wifi_modem -k` | `ap_ssid=ESPNetLink_894A5D ap_password=<12 chars> ap_enabled=0` (stored settings, radio on or off; `ap_enabled=1` once the mode has an AP) |
 | `wifi_modem -u auto\|ncm\|console` | persists `usb_mode` (reboot to apply) |
 | `wifi_modem -a 0\|1` | persists `ap_share` (reboot to apply) |
 | `wifi_modem -d 0\|1` | runtime USB data cut / restore (what the WiCAN does over HTTP; until the next boot) |
