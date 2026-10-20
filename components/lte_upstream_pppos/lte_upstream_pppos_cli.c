@@ -57,6 +57,32 @@ static void psm_print_duration(int32_t secs)
     if (secs || (!h && !m)) printf("%ds", (int)secs);
 }
 
+#if CONFIG_PPP_SUPPORT
+/* One live AT query of `lte -j`. A modem whose AT channel has died (every
+ * command timing out: a UART break corrupting the DTE, bench 2026-10-20)
+ * must not cost one timeout per query, each queued behind the engine's own
+ * timing-out commands: the first ESP_ERR_TIMEOUT marks the modem
+ * unresponsive and every later query is skipped (ESP_ERR_INVALID_STATE,
+ * the field stays null). */
+static esp_err_t live_at(esp_modem_dce_t *dce, const char *cmd, char *resp,
+                         int timeout_ms, bool *unresponsive)
+{
+    if (*unresponsive)
+    {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    esp_err_t err = esp_modem_at(dce, cmd, resp, timeout_ms);
+
+    if (err == ESP_ERR_TIMEOUT)
+    {
+        *unresponsive = true;
+    }
+
+    return err;
+}
+#endif
+
 static int cmd_lte_body(int argc, char **argv);
 
 /* `-j` and `-q` query the modem live: they run under the DCE lifetime lock
@@ -197,17 +223,18 @@ static int cmd_lte_body(int argc, char **argv)
         if (s_dce)
         {
             char resp[256];
+            bool unresponsive = false;
 
             /* SIM IMSI */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CIMI", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+CIMI", resp, 2000, &unresponsive) == ESP_OK && resp[0])
                 cJSON_AddStringToObject(root, "imsi", resp);
             else
                 cJSON_AddNullToObject(root, "imsi");
 
             /* SIM ICCID */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CCID", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+CCID", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 /* Strip +CCID: prefix if present */
                 char *p = resp;
@@ -220,26 +247,26 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* IMEI */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+GSN", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+GSN", resp, 2000, &unresponsive) == ESP_OK && resp[0])
                 cJSON_AddStringToObject(root, "imei", resp);
             else
                 cJSON_AddNullToObject(root, "imei");
 
             /* Modem model */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CGMM", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+CGMM", resp, 2000, &unresponsive) == ESP_OK && resp[0])
                 cJSON_AddStringToObject(root, "modem_model", resp);
 
             /* Firmware version */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+QGMR", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+QGMR", resp, 2000, &unresponsive) == ESP_OK && resp[0])
                 cJSON_AddStringToObject(root, "modem_fw", resp);
 
             /* Supply voltage at the modem's VBAT pins (the TPS62088 rail)
              * and the hottest modem sensor: the production test's only
              * rail reading without a probe (2026-10-14) */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CBC", resp, 2000) == ESP_OK)
+            if (live_at(s_dce, "AT+CBC", resp, 2000, &unresponsive) == ESP_OK)
             {
                 int mv = 0;
                 if (lte_upstream_pppos_cbc_mv(resp, &mv))
@@ -247,7 +274,7 @@ static int cmd_lte_body(int argc, char **argv)
             }
 
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+QTEMP", resp, 2000) == ESP_OK)
+            if (live_at(s_dce, "AT+QTEMP", resp, 2000, &unresponsive) == ESP_OK)
             {
                 int temp_c = 0;
                 if (lte_upstream_pppos_qtemp_c(resp, &temp_c))
@@ -256,7 +283,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* SIM PIN status */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CPIN?", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+CPIN?", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 if (strncmp(p, "+CPIN: ", 7) == 0) p += 7;
@@ -267,7 +294,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* Registration state: CEREG */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CEREG?", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+CEREG?", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
@@ -276,7 +303,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* Registration state: CREG */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CREG?", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+CREG?", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
@@ -285,7 +312,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* Signal quality */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CSQ", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+CSQ", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
@@ -294,7 +321,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* QCSQ (extended signal) */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+QCSQ", resp, 3000) == ESP_OK)
+            if (live_at(s_dce, "AT+QCSQ", resp, 3000, &unresponsive) == ESP_OK)
             {
                 int rsrp = 0, sinr = 0, rsrq = 0;
                 if (sscanf(resp, "+QCSQ: \"%*[^\"]\",%*d,%d,%d,%d",
@@ -309,7 +336,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* QNWINFO (network type) */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+QNWINFO", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+QNWINFO", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
@@ -319,7 +346,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* Serving cell */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+QENG=\"servingcell\"", resp, 3000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+QENG=\"servingcell\"", resp, 3000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
@@ -329,7 +356,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* PDP context */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CGDCONT?", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+CGDCONT?", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
@@ -339,7 +366,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* Operator */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+COPS?", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+COPS?", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
@@ -349,7 +376,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* PSM */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CPSMS?", resp, 3000) == ESP_OK)
+            if (live_at(s_dce, "AT+CPSMS?", resp, 3000, &unresponsive) == ESP_OK)
             {
                 int mode = -1;
                 char tau_bits[16] = {0}, act_bits[16] = {0};
@@ -367,7 +394,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* eDRX */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+CEDRXRDP", resp, 3000) == ESP_OK)
+            if (live_at(s_dce, "AT+CEDRXRDP", resp, 3000, &unresponsive) == ESP_OK)
             {
                 int act_type = -1;
                 char nw_edrx[8] = {0};
@@ -392,7 +419,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* Band config */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+QCFG=\"band\"", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+QCFG=\"band\"", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
@@ -402,7 +429,7 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* Scan mode */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+QCFG=\"nwscanmode\"", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+QCFG=\"nwscanmode\"", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
@@ -412,13 +439,17 @@ static int cmd_lte_body(int argc, char **argv)
 
             /* IoT operation mode */
             memset(resp, 0, sizeof(resp));
-            if (esp_modem_at(s_dce, "AT+QCFG=\"iotopmode\"", resp, 2000) == ESP_OK && resp[0])
+            if (live_at(s_dce, "AT+QCFG=\"iotopmode\"", resp, 2000, &unresponsive) == ESP_OK && resp[0])
             {
                 char *p = resp;
                 while (*p == '\r' || *p == '\n' || *p == ' ') p++;
                 STRIP_QUOTES(p);
                 cJSON_AddStringToObject(root, "iotopmode", p);
             }
+
+            /* false: a query timed out and the rest were skipped (the
+             * modem's AT channel is dead; power-cycle it) */
+            cJSON_AddBoolToObject(root, "modem_responsive", !unresponsive);
         }
 #else
         cJSON_AddBoolToObject(root, "modem_available", false);
