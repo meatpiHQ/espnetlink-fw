@@ -13,7 +13,7 @@
  *
  *   COLOR   = the uplink   red solid     SIM missing / PIN needed / refused
  *                          red blink     link lost, the supervisor retries
- *                          yellow        connecting (starting, registering,
+ *                          amber         connecting (starting, registering,
  *                                        dialing)
  *                          green         uplink up (PPP has an IP; the WiFi
  *                                        STA when LTE is off)
@@ -34,6 +34,12 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/** Amber's green level (red is 255). The green die is far brighter than
+ *  the red one, so equal levels read as lime, indistinguishable from the
+ *  green "up" state; 64 showed as orange on the bench (2026-10-23),
+ *  solid and breathing alike. */
+#define STATUS_LED_AMBER_GREEN 64
 
 /** The LTE uplink folded into what the LED can say. */
 typedef enum

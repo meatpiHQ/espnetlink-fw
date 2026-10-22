@@ -101,18 +101,18 @@ static void test_faults_are_red_and_unmodulated(void)
     expect(&in, true, LED_MANAGER_BLINK_SLOW, 255, 0, 0);
 }
 
-static void test_connecting_is_yellow_with_fix_pattern(void)
+static void test_connecting_is_amber_with_fix_pattern(void)
 {
     status_led_inputs_t in = { .lte = STATUS_LED_LTE_CONNECTING };
 
-    expect(&in, true, LED_MANAGER_SOLID, 255, 255, 0);
+    expect(&in, true, LED_MANAGER_SOLID, 255, STATUS_LED_AMBER_GREEN, 0);
     in.gps_fix = true;
-    expect(&in, true, LED_MANAGER_BREATHE, 255, 255, 0);
+    expect(&in, true, LED_MANAGER_BREATHE, 255, STATUS_LED_AMBER_GREEN, 0);
     /* a VPN cannot be up without an uplink; a STA on the side does not
        change what the LTE-centric color says */
     in.vpn_connected = true;
     in.sta_connected = true;
-    expect(&in, true, LED_MANAGER_BREATHE, 255, 255, 0);
+    expect(&in, true, LED_MANAGER_BREATHE, 255, STATUS_LED_AMBER_GREEN, 0);
 }
 
 static void test_uplink_up_green_blue_with_fix_pattern(void)
@@ -145,11 +145,12 @@ static void test_lte_off_follows_the_sta_or_releases(void)
     expect(&in, true, LED_MANAGER_SOLID, 0, 0, 255);
 }
 
-static void test_palette_is_one_level_per_lit_channel(void)
+static void test_palette_levels(void)
 {
-    /* the AW2023 pattern engine ramps every lit channel the same way, so a
-       breathing mixed color keeps its hue only when its channels match:
-       every indication this policy can produce has channels at 0 or 255 */
+    /* every channel is dark or full, except amber's green: the one mixed
+       color sits at red 255 / green STATUS_LED_AMBER_GREEN, and the AW2023
+       pattern engine was seen to hold that ratio through a breath (bench
+       2026-10-23), so nothing here needs matching levels */
     for (int lte = STATUS_LED_LTE_OFF; lte <= STATUS_LED_LTE_SIM_FAULT; lte++)
     {
         for (int bits = 0; bits < 8; bits++)
@@ -165,8 +166,19 @@ static void test_palette_is_one_level_per_lit_channel(void)
             bool occupied = status_led_policy(&in, &out);
 
             TEST_ASSERT_TRUE(out.r == 0 || out.r == 255);
-            TEST_ASSERT_TRUE(out.g == 0 || out.g == 255);
             TEST_ASSERT_TRUE(out.b == 0 || out.b == 255);
+
+            if (out.g == STATUS_LED_AMBER_GREEN)
+            {
+                /* amber: red full, blue dark, the connecting state only */
+                TEST_ASSERT_EQUAL_INT(255, out.r);
+                TEST_ASSERT_EQUAL_INT(0, out.b);
+                TEST_ASSERT_EQUAL_INT(STATUS_LED_LTE_CONNECTING, in.lte);
+            }
+            else
+            {
+                TEST_ASSERT_TRUE(out.g == 0 || out.g == 255);
+            }
 
             if (occupied)
             {
@@ -187,7 +199,7 @@ static void test_names(void)
 
     TEST_ASSERT_EQUAL_STRING("green", status_led_color_name(&s));
     s.r = 255;
-    TEST_ASSERT_EQUAL_STRING("yellow", status_led_color_name(&s));
+    TEST_ASSERT_EQUAL_STRING("amber", status_led_color_name(&s));
     s.g = 0;
     TEST_ASSERT_EQUAL_STRING("red", status_led_color_name(&s));
     s.b = 255;
@@ -217,10 +229,10 @@ void app_main(void)
     RUN_TEST(test_lte_fold_stages);
     RUN_TEST(test_lte_fold_sim_fault);
     RUN_TEST(test_faults_are_red_and_unmodulated);
-    RUN_TEST(test_connecting_is_yellow_with_fix_pattern);
+    RUN_TEST(test_connecting_is_amber_with_fix_pattern);
     RUN_TEST(test_uplink_up_green_blue_with_fix_pattern);
     RUN_TEST(test_lte_off_follows_the_sta_or_releases);
-    RUN_TEST(test_palette_is_one_level_per_lit_channel);
+    RUN_TEST(test_palette_levels);
     RUN_TEST(test_names);
     exit(UNITY_END()); /* the CI verdict is this process's exit code */
 }

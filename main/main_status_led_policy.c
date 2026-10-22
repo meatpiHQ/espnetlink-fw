@@ -11,9 +11,12 @@
  * pattern, which is the pair the field asks about first: "is it online,
  * and does it know where it is".
  *
- * Lit channels are at ONE level (255): the AW2023 pattern engine ramps
- * every lit channel the same way, so a mixed color (yellow) keeps its hue
- * while breathing only when its channels match.
+ * Single-color states drive their channel at 255. The connecting state is
+ * amber (red 255, green STATUS_LED_AMBER_GREEN): the green die is far
+ * brighter than the red one, so equal levels read as lime and could not be
+ * told from the green "up" state. Bench 2026-10-23: the AW2023 pattern
+ * engine holds that ratio through a breath, so amber keeps its hue with a
+ * fix too.
  */
 #include "main_status_led.h"
 
@@ -68,7 +71,8 @@ bool status_led_policy(const status_led_inputs_t *in,
             return true;
 
         case STATUS_LED_LTE_CONNECTING:
-            set_rgb(out, fix_pattern(in->gps_fix), LVL, LVL, 0);
+            set_rgb(out, fix_pattern(in->gps_fix), LVL,
+                    STATUS_LED_AMBER_GREEN, 0);
             return true;
 
         case STATUS_LED_LTE_OFF:
@@ -133,7 +137,7 @@ const char *status_led_color_name(const led_manager_state_t *s)
     }
     if (r && g)
     {
-        return "yellow";
+        return "amber";
     }
     if (g && b)
     {

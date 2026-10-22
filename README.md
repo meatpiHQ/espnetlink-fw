@@ -243,7 +243,7 @@ table itself is the host-tested `main_status_led_policy.c`).
 | LED | Meaning |
 |---|---|
 | cyan, solid | booting, or nothing to report (LTE disabled and no WiFi station connected). This is the idle indication: color and mode come from the `led_manager` settings (`idle_r/g/b`, `idle_mode`) |
-| yellow | uplink connecting: the modem is starting, registering or dialing |
+| amber (orange) | uplink connecting: the modem is starting, registering or dialing |
 | green | uplink up: PPP has an IP (with LTE disabled: the WiFi station has one) |
 | blue | uplink up and the VPN peer handshake is verified |
 | red, slow blink | link lost: PPP dropped or the network detached; the LTE supervisor is retrying by itself |
@@ -253,12 +253,12 @@ table itself is the host-tested `main_status_led_policy.c`).
 | off | sleeping (`sleep 1..4`) |
 
 **Breathing** (a slow fade in and out, about one breath every 4 s) means
-the GNSS has a fix; **solid** means it has none. This applies to yellow,
+the GNSS has a fix; **solid** means it has none. This applies to amber,
 green and blue. The red states keep their own pattern, so a red light
 always means "the uplink needs attention" whatever the GNSS does.
 
 Examples: `green breathing` = online with a position fix (the normal
-state in a car); `green solid` = online, no fix yet; `yellow breathing` =
+state in a car); `green solid` = online, no fix yet; `amber breathing` =
 fix acquired, still registering on the network; `red slow blink` = the
 link dropped and the device is reconnecting.
 
@@ -273,3 +273,6 @@ Notes:
   LED then stays at the idle indication.
 - The red LED on GPIO41 (inside the enclosure) still follows the PPP link
   as before.
+- Amber is red 255, green 64 (`STATUS_LED_AMBER_GREEN`): the green die is
+  far brighter than the red one, so equal levels read as lime and could not
+  be told from green (bench 2026-10-23).

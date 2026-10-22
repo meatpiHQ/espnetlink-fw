@@ -45,10 +45,10 @@ use case picks by urgency, no registration needed.
   red through it. A mode like the others: `led_manager_set`, `PUT /api/led`
   (`"mode":"breathe"`), the `led.indicate` rule action.
 - A mixed color blinks as one: the same pattern timing is written to every
-  lit channel. Keep the lit channels of a blinking or breathing color at
-  one level: the engine ramps every lit channel the same way, so unequal
-  levels shift the hue (ESPNetLink's status palette uses 255 per lit
-  channel for that reason).
+  lit channel. Unequal levels keep their hue while breathing: ESPNetLink's
+  amber (255 / 64 / 0) breathes without drifting toward green (bench
+  2026-10-23), so the earlier rule that lit channels had to sit at one
+  level is withdrawn.
 - `enabled=false` in settings → start() succeeds but stays dark; set/clear
   still book-keep (so enabling later shows the right state after reboot).
 - All calls serialize on one mutex: the multi-register updates must be
