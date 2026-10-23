@@ -86,3 +86,20 @@ channel unless shared: the host's lease carries address + netmask only.
   4096, prio 9 (keeps a 512 B packet buffer on its stack).
 - Peak heap: not yet measured (frame pbufs come from the lwIP pools per
   packet).
+
+## Host compatibility: replies of exactly N x 64 bytes (2026-10-23)
+
+The device terminates a bulk IN transfer whose length is an exact multiple
+of the 64-byte full-speed packet size with a zero-length packet, as USB
+requires (`rndis_bulk_in` in the vendored `usbd_rndis.c`); nothing is
+padded. WiCAN PRO builds up to 6.0.0-beta.2 carried a host-side RNDIS
+receive thread that only completed a transfer on a short packet of at
+least one byte, so such a reply was never delivered until another frame
+landed on top of it: the dongle's `/api/info` reply with a 13-character
+version string (384 bytes on the wire) made the WiCAN park the dongle as
+`foreign` after every re-enumeration, and a status poll was lost now and
+then on every length that happened to hit the boundary. Fixed on the WiCAN
+side (meatpi-components `usbh_rndis.c`, 2026-10-23) together with an
+`unreachable` pairing state that keeps retrying. Nothing to do on the
+dongle; the bench's OTA test images keep a 13-character version on purpose
+so the case stays covered.
